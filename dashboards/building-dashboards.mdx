@@ -1,0 +1,105 @@
+---
+title: "Building dashboards"
+description: "Combine saved charts into dashboards, apply cross-chart filters, organize with tabs, and share with your team."
+---
+
+Dashboards let you assemble multiple saved charts onto a single canvas. You can apply filters that affect all charts simultaneously, organize content into tabs, and share with teammates or schedule automated deliveries.
+
+## Creating a dashboard
+
+<Steps>
+  <Step title="Create a new dashboard">
+    From the sidebar, click **+** next to **Dashboards** (or go to a Space and click **New dashboard**). Give your dashboard a name.
+  </Step>
+  <Step title="Add chart tiles">
+    Click **Add tile** and choose **Saved chart**. Browse your saved charts and select one to add. Resize and reposition tiles by dragging their edges and headers.
+  </Step>
+  <Step title="Add other tile types">
+    In addition to saved charts, you can add:
+    - **Text tiles**: Markdown-formatted headings, descriptions, or links
+    - **Image tiles**: Static images (by URL)
+    - **Loom tiles**: Embedded Loom video walkthroughs
+
+    These tiles are useful for adding context and explaining the data on your dashboard.
+  </Step>
+  <Step title="Set up dashboard filters">
+    Click **Add filter** to add a cross-chart filter. Select a dimension, choose an operator, and optionally set a default value. The filter applies to all charts on the dashboard that contain that dimension.
+
+    See [Dashboard filters](#dashboard-filters) below for details on how filters interact.
+  </Step>
+  <Step title="Save and share">
+    Click **Save** to publish your changes. Use the **Share** button to copy a link or manage who can view the dashboard.
+  </Step>
+</Steps>
+
+## Dashboard filters
+
+Dashboard filters let viewers slice all charts on a dashboard using a shared filter control — without needing to edit each chart individually.
+
+### How filter inheritance works
+
+When you add a dashboard filter, Lightdash tries to map it to a matching dimension in each chart on the dashboard. Matching is done by field name. If a chart contains a dimension with the same name as the filter, the filter applies to that chart automatically.
+
+You can override this per-tile: hover over a tile, click the filter icon, and choose which dimensions on that chart the dashboard filter should map to (or disable the filter for that tile entirely).
+
+<Note>Dashboard filters are applied **in addition to** any filters already built into each saved chart — they do not replace chart-level filters.</Note>
+
+### Filter types
+
+| Filter type | Description |
+|---|---|
+| Equals / Does not equal | Exact match on a value |
+| Contains | Substring match (strings) |
+| Starts with / Ends with | Prefix/suffix match |
+| Greater than / Less than | Numeric comparisons |
+| In the past / In the next | Relative date ranges |
+| Is null / Is not null | Presence check |
+
+### Default filter values
+
+You can set a default value for any dashboard filter. Viewers see the dashboard pre-filtered to that value and can change it. Use this to create department-specific views of the same dashboard by bookmarking URLs with different filter values.
+
+## Dashboard tabs
+
+For complex dashboards, use **tabs** to organize charts into logical sections — for example, one tab per team or business area.
+
+To add a tab, click **+ Add tab** in the dashboard editor. Each tab has its own layout and tiles; dashboard filters apply across all tabs.
+
+## Tile layout
+
+Tiles can be freely resized and repositioned on the dashboard grid. The grid is 12 columns wide. Drag tile edges to resize and drag the tile header to move.
+
+<Tip>Use full-width text tiles as section dividers to visually group related charts within a tab.</Tip>
+
+## Version history
+
+Every save to a dashboard creates a new version. To see or restore a previous version, click the **clock** icon in the dashboard toolbar (version history). Select any past version to preview it, then click **Restore** to roll back.
+
+This lets you safely experiment with dashboard layouts — you can always revert if something breaks.
+
+## Scheduled deliveries
+
+You can schedule a dashboard to be delivered automatically to Slack or email. See [Scheduled deliveries](/sharing/scheduled-deliveries) for full details.
+
+## Embedding dashboards
+
+Dashboards can be embedded in other applications as iframes. See [Embedding](/sharing/embedding) for details.
+
+## Permissions
+
+Dashboard access is controlled by the Space it lives in. See [Spaces and permissions](/sharing/spaces-and-permissions) for how to control who can view or edit a dashboard.
+
+<CardGroup cols={2}>
+  <Card title="Scheduled deliveries" icon="clock" href="/sharing/scheduled-deliveries">
+    Automate dashboard delivery to Slack or email
+  </Card>
+  <Card title="Spaces and permissions" icon="lock" href="/sharing/spaces-and-permissions">
+    Control who can view and edit your dashboards
+  </Card>
+  <Card title="Embedding" icon="code" href="/sharing/embedding">
+    Embed dashboards in your own applications
+  </Card>
+  <Card title="Chart types" icon="chart-bar" href="/charts/chart-types">
+    Learn about the available chart types
+  </Card>
+</CardGroup>

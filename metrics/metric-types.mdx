@@ -1,0 +1,399 @@
+---
+title: "Metric types"
+description: "A complete reference for every metric type supported in Lightdash, with YAML examples and notes on when to use each."
+---
+
+Lightdash supports the following metric types, all derived from the `MetricType` enum in the Lightdash source. Each type controls the SQL aggregation function Lightdash generates when you query a metric.
+
+You set the type with the `type` field inside a metric definition:
+
+```yaml
+meta:
+  metrics:
+    my_metric:
+      type: sum   # <-- one of the types listed below
+```
+
+Most aggregate types (`sum`, `count`, etc.) also accept a `sql` override so you can replace the default column reference with a custom SQL expression.
+
+---
+
+<AccordionGroup>
+
+  <Accordion title="count">
+    Counts the number of non-null rows. Equivalent to `COUNT(${TABLE}.column_name)`.
+
+    Use `count` when you want to know how many rows exist — for example, the number of orders, events, or sessions.
+
+    ```yaml
+    columns:
+      - name: order_id
+        meta:
+          metrics:
+            order_count:
+              type: count
+              label: "Number of orders"
+    ```
+
+    To count with a custom condition, override with `sql`:
+
+    ```yaml
+    metrics:
+      completed_orders:
+        type: count
+        sql: "CASE WHEN ${TABLE}.status = 'completed' THEN ${TABLE}.order_id END"
+        label: "Completed orders"
+    ```
+  </Accordion>
+
+  <Accordion title="count_distinct">
+    Counts the number of distinct non-null values in a column. Equivalent to `COUNT(DISTINCT ${TABLE}.column_name)`.
+
+    Use `count_distinct` when you want to count unique entities — unique customers, unique sessions, unique products sold.
+
+    ```yaml
+    columns:
+      - name: customer_id
+        meta:
+          metrics:
+            unique_customers:
+              type: count_distinct
+              label: "Unique customers"
+    ```
+  </Accordion>
+
+  <Accordion title="sum">
+    Sums all non-null values in a column. Equivalent to `SUM(${TABLE}.column_name)`.
+
+    Use `sum` for totals: total revenue, total quantity, total duration.
+
+    ```yaml
+    columns:
+      - name: order_total
+        meta:
+          metrics:
+            total_revenue:
+              type: sum
+              label: "Total revenue"
+              format: "usd"
+              round: 2
+    ```
+  </Accordion>
+
+  <Accordion title="sum_distinct">
+    Sums distinct values identified by one or more deduplication keys. This avoids double-counting when a join fans out rows.
+
+    Use `sum_distinct` when your model has a many-to-many or one-to-many join that inflates row counts, and you need to sum a measure from the "one" side accurately.
+
+    The `distinct_keys` field specifies which columns uniquely identify the rows you want to sum. You can provide a single key (string) or multiple keys (array).
+
+    ```yaml
+    columns:
+      - name: order_total
+        meta:
+          metrics:
+            total_revenue_deduped:
+              type: sum_distinct
+              label: "Total revenue (deduped)"
+              distinct_keys:
+                - order_id
+              format: "usd"
+              round: 2
+    ```
+  </Accordion>
+
+  <Accordion title="average">
+    Computes the arithmetic mean of all non-null values. Equivalent to `AVG(${TABLE}.column_name)`.
+
+    Use `average` for mean values: average order value, average session duration, average rating.
+
+    ```yaml
+    columns:
+      - name: order_total
+        meta:
+          metrics:
+            average_order_value:
+              type: average
+              label: "Average order value"
+              round: 2
+              format: "usd"
+    ```
+  </Accordion>
+
+  <Accordion title="average_distinct">
+    Computes the average over distinct values identified by deduplication keys, preventing double-counting when joins inflate rows.
+
+    Use `average_distinct` for the same reason you'd use `sum_distinct`: when joins fan out rows and you want the average of the measure from the "one" side.
+
+    ```yaml
+    columns:
+      - name: order_total
+        meta:
+          metrics:
+            avg_order_value_deduped:
+              type: average_distinct
+              label: "Average order value (deduped)"
+              distinct_keys: order_id
+              round: 2
+    ```
+  </Accordion>
+
+  <Accordion title="min">
+    Returns the minimum non-null value. Equivalent to `MIN(${TABLE}.column_name)`.
+
+    Use `min` to find the earliest date, lowest price, or smallest quantity.
+
+    ```yaml
+    columns:
+      - name: ordered_at
+        meta:
+          metrics:
+            first_order_date:
+              type: min
+              label: "First order date"
+    ```
+  </Accordion>
+
+  <Accordion title="max">
+    Returns the maximum non-null value. Equivalent to `MAX(${TABLE}.column_name)`.
+
+    Use `max` to find the most recent date, highest price, or largest value.
+
+    ```yaml
+    columns:
+      - name: ordered_at
+        meta:
+          metrics:
+            last_order_date:
+              type: max
+              label: "Last order date"
+    ```
+  </Accordion>
+
+  <Accordion title="median">
+    Returns the median (50th percentile) value. Equivalent to a `PERCENTILE_CONT(0.5)` expression in most warehouses.
+
+    Use `median` when the mean would be skewed by outliers — for example, median order value or median session length.
+
+    ```yaml
+    columns:
+      - name: order_total
+        meta:
+          metrics:
+            median_order_value:
+              type: median
+              label: "Median order value"
+              round: 2
+    ```
+
+    <Note>
+    Median support depends on your warehouse. It is available on BigQuery, Snowflake, Databricks, and Redshift. Check your warehouse documentation for exact syntax.
+    </Note>
+  </Accordion>
+
+  <Accordion title="percentile">
+    Returns a specified percentile value. You control which percentile with the `percentile` field (a number between 0 and 100).
+
+    Use `percentile` when you need a specific quantile — for example, the 90th percentile of load times or the 75th percentile of order values.
+
+    ```yaml
+    columns:
+      - name: page_load_ms
+        meta:
+          metrics:
+            p90_load_time:
+              type: percentile
+              percentile: 90
+              label: "P90 page load time (ms)"
+              round: 0
+    ```
+
+    <Note>
+    Percentile support depends on your warehouse. The `percentile` field accepts values from 0 to 100. A value of 50 is equivalent to the `median` type.
+    </Note>
+  </Accordion>
+
+  <Accordion title="number">
+    A non-aggregate metric that evaluates a raw SQL expression and returns it as a numeric value. Unlike the aggregate types, this does not wrap the expression in an aggregation function.
+
+    Use `number` for metrics whose SQL already produces a single value per group — for example, a ratio of two pre-aggregated columns, or a virtual metric that references other metrics.
+
+    ```yaml
+    models:
+      - name: orders
+        meta:
+          metrics:
+            revenue_per_customer:
+              type: number
+              sql: "SUM(${order_total}) / NULLIF(COUNT(DISTINCT ${customer_id}), 0)"
+              label: "Revenue per customer"
+              round: 2
+    ```
+
+    <Warning>
+    You must provide a `sql` expression for `number` metrics. The expression is embedded as-is into the query, so it must be valid aggregate SQL for your warehouse.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="string">
+    A non-aggregate metric that evaluates a SQL expression and returns a string. No aggregation function is applied.
+
+    Use `string` to expose a computed text value — for example, a `MAX(status)` or a concatenation — as a metric rather than a dimension.
+
+    ```yaml
+    columns:
+      - name: status
+        meta:
+          metrics:
+            latest_status:
+              type: string
+              sql: "MAX(${TABLE}.status)"
+              label: "Latest order status"
+    ```
+  </Accordion>
+
+  <Accordion title="date">
+    A non-aggregate metric that evaluates a SQL expression and returns a date value. No aggregation is applied by default.
+
+    Use `date` when you want to expose a date computed from other fields as a metric — for example, the maximum order date.
+
+    ```yaml
+    columns:
+      - name: ordered_at
+        meta:
+          metrics:
+            most_recent_order:
+              type: date
+              sql: "MAX(${TABLE}.ordered_at)"
+              label: "Most recent order"
+    ```
+  </Accordion>
+
+  <Accordion title="boolean">
+    A non-aggregate metric that evaluates a SQL expression and returns a boolean value. No aggregation is applied by default.
+
+    Use `boolean` for flags or conditions that you want to treat as a metric — for example, whether any row in the group satisfies a condition.
+
+    ```yaml
+    columns:
+      - name: is_returned
+        meta:
+          metrics:
+            has_any_return:
+              type: boolean
+              sql: "BOOL_OR(${TABLE}.is_returned)"
+              label: "Any order returned"
+    ```
+  </Accordion>
+
+  <Accordion title="timestamp">
+    A non-aggregate metric that evaluates a SQL expression and returns a timestamp value. No aggregation is applied; your `sql` expression must produce a timestamp directly.
+
+    Use `timestamp` when you want to expose a computed timestamp as a metric — for example, the latest event time for a group of rows.
+
+    ```yaml
+    columns:
+      - name: created_at
+        meta:
+          metrics:
+            latest_order_at:
+              type: timestamp
+              sql: "MAX(${TABLE}.created_at)"
+              label: "Latest order timestamp"
+    ```
+  </Accordion>
+
+  <Accordion title="percent_of_previous">
+    A post-calculation metric that computes the percentage change from the previous row in the result set. This type does not generate an aggregate SQL expression — it is computed client-side after the query runs.
+
+    Use `percent_of_previous` to show period-over-period change alongside a base metric in the same table.
+
+    ```yaml
+    models:
+      - name: orders
+        meta:
+          metrics:
+            revenue_pct_change:
+              type: percent_of_previous
+              sql: "${total_revenue}"
+              label: "Revenue % change vs previous"
+    ```
+  </Accordion>
+
+  <Accordion title="percent_of_total">
+    A post-calculation metric that computes each row's value as a percentage of the column total. Computed client-side after the query runs.
+
+    Use `percent_of_total` to show contribution to the whole — for example, each product category's share of total revenue.
+
+    ```yaml
+    models:
+      - name: orders
+        meta:
+          metrics:
+            revenue_share:
+              type: percent_of_total
+              sql: "${total_revenue}"
+              label: "Revenue share of total"
+    ```
+  </Accordion>
+
+  <Accordion title="running_total">
+    A post-calculation metric that computes a cumulative sum across rows in the result set. Computed client-side after the query runs.
+
+    Use `running_total` to show a cumulative trend — for example, running revenue over time.
+
+    ```yaml
+    models:
+      - name: orders
+        meta:
+          metrics:
+            cumulative_revenue:
+              type: running_total
+              sql: "${total_revenue}"
+              label: "Cumulative revenue"
+    ```
+  </Accordion>
+
+</AccordionGroup>
+
+---
+
+## The sql field
+
+Every metric type accepts an optional `sql` field. When omitted, Lightdash defaults to referencing the parent column: `${TABLE}.column_name`.
+
+You can override `sql` to:
+
+- Apply a transformation before aggregation: `NULLIF(${TABLE}.amount, 0)`
+- Reference another field: `${TABLE}.quantity * ${TABLE}.unit_price`
+- Provide the full aggregation for `number`, `string`, `date`, and `boolean` types
+
+```yaml
+columns:
+  - name: revenue
+    meta:
+      metrics:
+        net_revenue:
+          type: sum
+          sql: "${TABLE}.revenue - ${TABLE}.refunds"
+          label: "Net revenue"
+```
+
+Use `${TABLE}` to reference the current model's table alias. Use `${dimension_name}` to reference another compiled dimension from the same model.
+
+## Aggregate vs. non-aggregate types
+
+Metric types fall into two categories:
+
+<CardGroup cols={2}>
+  <Card title="Aggregate metrics" icon="sigma">
+    Generate a SQL aggregation function. Safe to use with `GROUP BY`.
+
+    `count`, `count_distinct`, `sum`, `sum_distinct`, `average`, `average_distinct`, `min`, `max`, `median`, `percentile`
+  </Card>
+  <Card title="Non-aggregate metrics" icon="code">
+    Evaluate a SQL expression without wrapping it in an aggregation. Your `sql` expression must already produce a single value per group, or be a post-calculation type.
+
+    `number`, `string`, `date`, `timestamp`, `boolean`, `percent_of_previous`, `percent_of_total`, `running_total`
+  </Card>
+</CardGroup>

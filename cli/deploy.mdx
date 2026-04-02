@@ -1,0 +1,218 @@
+---
+title: "deploy"
+description: "Compile your dbt project and deploy Lightdash explores to the active project."
+---
+
+## Synopsis
+
+```bash
+lightdash deploy [options]
+```
+
+The `deploy` command compiles your dbt project, fetches the warehouse catalog, and pushes all explores to your Lightdash project. Run it after making changes to your dbt models or Lightdash metadata YAML files.
+
+By default the CLI runs `dbt compile` for you. Use `--skip-dbt-compile` if you manage the dbt compilation step yourself.
+
+<Note>
+  You must be logged in before running `deploy`. Run `lightdash login` first.
+</Note>
+
+## Options
+
+### Project selection
+
+<ParamField path="--create" type="string">
+  Create a new Lightdash project instead of deploying to an existing one. Optionally provide a project name: `--create "My Project"`. If no name is provided and the session is interactive, you will be prompted to enter one.
+</ParamField>
+
+<ParamField path="--assume-yes" type="boolean">
+  Assume yes to all interactive prompts. Equivalent to `-y`.
+</ParamField>
+
+### dbt project paths
+
+<ParamField path="--project-dir" type="string">
+  Path to the dbt project directory. Defaults to the current directory.
+</ParamField>
+
+<ParamField path="--profiles-dir" type="string">
+  Path to the directory containing `profiles.yml`. Defaults to the dbt default profiles directory (`~/.dbt`).
+</ParamField>
+
+<ParamField path="--profile" type="string">
+  Name of the dbt profile to use. Defaults to the profile name in `dbt_project.yml`.
+</ParamField>
+
+<ParamField path="--target" type="string">
+  Target to use from `profiles.yml`. Equivalent to the dbt `--target` flag. Aliased as `-t`.
+</ParamField>
+
+<ParamField path="--target-path" type="string">
+  Override the dbt target directory (where `manifest.json` is written). Overrides `DBT_TARGET_PATH` and `dbt_project.yml`.
+</ParamField>
+
+### Model selection
+
+<ParamField path="--select" type="string[]">
+  Specify models to compile and deploy using dbt selection syntax. Accepts one or more values. Aliased as `-s` or `-m`/`--models`.
+</ParamField>
+
+<ParamField path="--models" type="string[]">
+  Alias for `--select`. Specify models using dbt selection syntax. Aliased as `-m`.
+</ParamField>
+
+<ParamField path="--exclude" type="string[]">
+  Exclude models from the selection using dbt selection syntax.
+</ParamField>
+
+<ParamField path="--selector" type="string">
+  Use a named dbt selector from `selectors.yml`.
+</ParamField>
+
+<ParamField path="--state" type="string">
+  Path to an artifacts directory for dbt state-based selection (`--defer`, `--favor-state`).
+</ParamField>
+
+### dbt execution
+
+<ParamField path="--vars" type="string">
+  dbt variables to pass to the project, in YAML format. For example: `--vars '{"my_var": "value"}'`.
+</ParamField>
+
+<ParamField path="--threads" type="number">
+  Number of threads for dbt to use.
+</ParamField>
+
+<ParamField path="--full-refresh" type="boolean">
+  Pass `--full-refresh` to dbt.
+</ParamField>
+
+<ParamField path="--defer" type="boolean">
+  dbt property. Resolve unselected nodes by deferring to the manifest within the `--state` directory.
+</ParamField>
+
+<ParamField path="--no-defer" type="boolean">
+  dbt property. Do not resolve unselected nodes by deferring to the manifest within the `--state` directory.
+</ParamField>
+
+<ParamField path="--favor-state" type="boolean">
+  dbt property. When deferring, prioritize node definitions from the `--state` directory.
+</ParamField>
+
+### Compilation control
+
+<ParamField path="--skip-dbt-compile" type="boolean">
+  Skip `dbt compile` and deploy from the existing `./target/manifest.json`. Use this when you manage dbt compilation yourself.
+</ParamField>
+
+<ParamField path="--skip-warehouse-catalog" type="boolean">
+  Skip fetching the warehouse catalog and use column types from your YAML files instead.
+</ParamField>
+
+<ParamField path="--use-dbt-list" type="string" default="true">
+  Use `dbt list` instead of `dbt compile` to generate `manifest.json`. Accepts `true` or `false`. Defaults to `true`.
+</ParamField>
+
+<ParamField path="--ignore-errors" type="boolean">
+  Deploy even when there are compile errors. By default, any error prevents deployment.
+</ParamField>
+
+<ParamField path="--disable-timestamp-conversion" type="string" default="false">
+  Disable automatic timestamp conversion to UTC for Snowflake warehouses. Only use this if your timestamp values are already in UTC. Accepts `true` or `false`.
+</ParamField>
+
+### Credentials
+
+<ParamField path="--no-warehouse-credentials" type="boolean">
+  Deploy without warehouse credentials. Skips `dbt compile` and the warehouse catalog fetch.
+</ParamField>
+
+<ParamField path="--organization-credentials" type="string">
+  Use organization-level warehouse credentials with the specified name. Enterprise Edition feature.
+</ParamField>
+
+### Date settings
+
+<ParamField path="--start-of-week" type="number">
+  Specifies the first day of the week for week-related date functions. `0` = Monday, `6` = Sunday.
+</ParamField>
+
+### Performance
+
+<ParamField path="--use-batched-deploy" type="boolean">
+  Upload explores in batches instead of a single request. Use this for large projects that exceed the request size limit.
+</ParamField>
+
+<ParamField path="--batch-size" type="number" default="50">
+  Number of explores to include in each batch. Valid range: 1–1000. Only applies when `--use-batched-deploy` is set.
+</ParamField>
+
+<ParamField path="--parallel-batches" type="number" default="1">
+  Number of batches to send in parallel. Valid range: 1–50. Use higher values with caution. Only applies when `--use-batched-deploy` is set.
+</ParamField>
+
+<ParamField path="--gzip" type="boolean">
+  Enable gzip compression on request bodies. Reduces payload size when deploying large projects.
+</ParamField>
+
+### Output
+
+<ParamField path="--verbose" type="boolean">
+  Enable verbose output.
+</ParamField>
+
+## Examples
+
+<CodeGroup>
+
+```bash Basic deploy
+# Deploy to the currently selected project
+lightdash deploy
+
+# Deploy and create a new project
+lightdash deploy --create
+
+# Deploy and create a new project with a specific name
+lightdash deploy --create "Production"
+```
+
+```bash Select specific models
+# Deploy a single model
+lightdash deploy -s my_model
+
+# Deploy multiple models
+lightdash deploy -s model_one model_two
+
+# Deploy all models with a tag
+lightdash deploy -s tag:sales
+
+# Deploy a model and all its upstream dependencies
+lightdash deploy -s +my_model
+```
+
+```bash CI/CD pipeline
+# Non-interactive deploy with API token
+lightdash login app --token $LIGHTDASH_API_TOKEN --non-interactive
+lightdash deploy --non-interactive --assume-yes
+```
+
+```bash Large projects (batched deploy)
+# Deploy a large project in batches
+lightdash deploy --use-batched-deploy
+
+# Tune batch size and parallelism
+lightdash deploy --use-batched-deploy --batch-size 25 --parallel-batches 4
+```
+
+```bash Skip dbt compile
+# Deploy from an existing manifest (useful in CI after dbt has already run)
+lightdash deploy --skip-dbt-compile
+```
+
+</CodeGroup>
+
+## Notes
+
+When the deploy payload exceeds the server's request size limit (HTTP 413), the CLI prints a helpful message suggesting `--use-batched-deploy`. You can also use `--gzip` to compress the payload before trying batched mode.
+
+The `deploy` command also syncs any [spotlight categories](https://docs.lightdash.com) and project parameters defined in your `lightdash.yml` file.

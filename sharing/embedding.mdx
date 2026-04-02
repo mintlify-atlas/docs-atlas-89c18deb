@@ -1,0 +1,296 @@
+---
+title: "Embedding charts and dashboards"
+description: "Embed Lightdash charts and dashboards in your own application using iframes, or build fully custom data experiences with the @lightdash/query-sdk."
+---
+
+Lightdash supports two embedding approaches:
+
+- **Iframe embedding** — embed a rendered Lightdash chart or dashboard directly in any web page with a single `<iframe>` tag.
+- **Query SDK** — use `@lightdash/query-sdk` to build custom React components that query the Lightdash semantic layer and render results however you choose.
+
+<Tabs>
+  <Tab title="Iframe embedding">
+
+## Embedding with iframes
+
+The simplest way to share a chart or dashboard externally is to embed it in an `<iframe>`. The embedded page renders exactly as it does in Lightdash, including interactive filters and drill-downs.
+
+<Note>
+  Iframe embedding requires the viewer to be authenticated with Lightdash. If your users do not have Lightdash accounts, consider using the Query SDK with a service account API key, or contact your Lightdash administrator about setting up SSO so embedded sessions authenticate automatically.
+</Note>
+
+### Getting the embed URL
+
+1. Open the chart or dashboard in Lightdash.
+2. Click the **⋮** (more options) menu and select **Share**.
+3. Copy the **Share URL** — this is the URL you will use as the `src` for your iframe.
+
+For dashboards, you can append query-string parameters to pre-apply filters:
+
+```
+https://app.lightdash.cloud/projects/<projectUuid>/dashboards/<dashboardUuid>?filters=...
+```
+
+### Basic iframe
+
+```html
+<iframe
+  src="https://app.lightdash.cloud/projects/<projectUuid>/charts/<chartUuid>"
+  width="100%"
+  height="600"
+  frameborder="0"
+  allowfullscreen
+></iframe>
+```
+
+### Dashboard iframe
+
+```html
+<iframe
+  src="https://app.lightdash.cloud/projects/<projectUuid>/dashboards/<dashboardUuid>"
+  width="100%"
+  height="900"
+  frameborder="0"
+  allowfullscreen
+></iframe>
+```
+
+### Sandbox considerations
+
+If your embedding page applies a `sandbox` attribute to the iframe, ensure it includes `allow-scripts` and `allow-same-origin` so the Lightdash application can run and authenticate:
+
+```html
+<iframe
+  src="https://app.lightdash.cloud/..."
+  sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+  width="100%"
+  height="600"
+></iframe>
+```
+
+  </Tab>
+  <Tab title="Query SDK">
+
+## Embedding with the Query SDK
+
+`@lightdash/query-sdk` is a React SDK for building custom data apps against the Lightdash semantic layer. Instead of embedding a pre-built UI, you query Lightdash models directly and render results with your own components.
+
+### Installation
+
+```bash
+npm install @lightdash/query-sdk
+```
+
+### Authentication
+
+<Note>
+  The SDK requires a Lightdash API key (Personal Access Token or a scoped service account token) and a project UUID. Keep your API key out of client-side bundles that are accessible to untrusted users. For public-facing embeds, proxy queries through your own backend or use the postMessage transport inside a Lightdash-hosted iframe.
+</Note>
+
+For Vite projects, add the following to your `.env` file:
+
+```bash
+VITE_LIGHTDASH_API_KEY=your-personal-access-token
+VITE_LIGHTDASH_URL=https://app.lightdash.cloud
+VITE_LIGHTDASH_PROJECT_UUID=your-project-uuid
+```
+
+For Node or server-side environments, use the unprefixed variable names:
+
+```bash
+LIGHTDASH_API_KEY=your-personal-access-token
+LIGHTDASH_URL=https://app.lightdash.cloud
+LIGHTDASH_PROJECT_UUID=your-project-uuid
+```
+
+You can also pass config explicitly when calling `createClient`:
+
+```typescript
+import { createClient } from '@lightdash/query-sdk';
+
+const lightdash = createClient({
+    apiKey: 'your-personal-access-token',
+    baseUrl: 'https://app.lightdash.cloud',
+    projectUuid: 'your-project-uuid',
+});
+```
+
+### Setting up the provider
+
+Wrap your application (or the component subtree that needs data access) in `LightdashProvider`. This makes the transport available to all `useLightdash` hooks in the tree:
+
+```tsx
+import { createClient, LightdashProvider } from '@lightdash/query-sdk';
+
+const lightdash = createClient(); // reads from env vars
+
+export function App() {
+    return (
+        <LightdashProvider client={lightdash}>
+            <YourDashboard />
+        </LightdashProvider>
+    );
+}
+```
+
+### Querying a model
+
+Use the `useLightdash` hook with a query built from `lightdash.model(...)`. The query builder is chainable and immutable — each method returns a new builder instance.
+
+```tsx
+import { useLightdash } from '@lightdash/query-sdk';
+
+function RevenueBySegment() {
+    const { data, loading, error } = useLightdash(
+        lightdash
+            .model('orders')
+            .dimensions(['customer_segment'])
+            .metrics(['total_revenue', 'order_count'])
+            .filters([
+                {
+                    field: 'order_date',
+                    operator: 'inThePast',
+                    value: 90,
+                    unit: 'days',
+                },
+            ])
+            .sorts([{ field: 'total_revenue', direction: 'desc' }])
+            .limit(10),
+    );
+
+    if (loading) return <p>Loading...</p>;
+    if (error) return <p>Error: {error.message}</p>;
+
+    return (
+        <table>
+            <thead>
+                <tr>
+                    <th>Segment</th>
+                    <th>Revenue</th>
+                    <th>Orders</th>
+                </tr>
+            </thead>
+            <tbody>
+                {data.map((row, i) => (
+                    <tr key={i}>
+                        <td>{row.customer_segment}</td>
+                        <td>{row.total_revenue}</td>
+                        <td>{row.order_count}</td>
+                    </tr>
+                ))}
+            </tbody>
+        </table>
+    );
+}
+```
+
+`useLightdash` returns:
+
+| Field | Type | Description |
+|---|---|---|
+| `data` | `Row[]` | Flat objects with raw typed values. Numbers are `number`, strings are `string`. |
+| `loading` | `boolean` | `true` while the query is running. |
+| `error` | `Error \| null` | Set if the query failed. |
+| `refetch` | `() => void` | Re-run the query on demand. |
+
+### Supported filter operators
+
+```typescript
+type FilterOperator =
+    | 'equals' | 'notEquals'
+    | 'greaterThan' | 'greaterThanOrEqual'
+    | 'lessThan' | 'lessThanOrEqual'
+    | 'isNull' | 'notNull'
+    | 'startsWith' | 'endsWith'
+    | 'include' | 'doesNotInclude'
+    | 'inThePast' | 'notInThePast'
+    | 'inTheNext'
+    | 'inTheCurrent' | 'notInTheCurrent'
+    | 'inBetween' | 'notInBetween';
+```
+
+Time-relative operators (`inThePast`, `inTheNext`, `inTheCurrent`, and their negations) accept a `unit` property of type `'days' | 'weeks' | 'months' | 'quarters' | 'years'`.
+
+### Getting the current user
+
+```typescript
+const user = await lightdash.auth.getUser();
+// { name: 'Jane Smith', email: 'jane@company.com', role: 'editor', orgId: '...', attributes: {} }
+```
+
+User attributes returned here reflect the Lightdash user attribute system and can be used to build attribute-based row-level security in your dbt models.
+
+  </Tab>
+  <Tab title="PostMessage transport (iframe + SDK)">
+
+## Sandboxed iframes with the postMessage transport
+
+When your SDK-powered app runs inside a sandboxed `<iframe>` hosted by Lightdash (e.g. a custom Data App), it cannot call the Lightdash API directly because it has no API key. The **postMessage transport** solves this: the iframe sends fetch requests to the parent window via `window.postMessage`, and the parent executes them using its own authenticated session.
+
+`createClient()` automatically detects this scenario when the URL hash contains `#transport=postMessage` — no manual configuration is needed.
+
+```typescript
+import { createClient, LightdashProvider } from '@lightdash/query-sdk';
+
+// createClient() auto-detects the postMessage transport from the URL hash.
+// No API key or base URL is needed — the parent window provides auth.
+const lightdash = createClient();
+
+export function App() {
+    return (
+        <LightdashProvider client={lightdash}>
+            <YourDataApp />
+        </LightdashProvider>
+    );
+}
+```
+
+If you need to instantiate the transport manually (for example, to test against a specific parent window):
+
+```typescript
+import {
+    createPostMessageTransport,
+    LightdashProvider,
+} from '@lightdash/query-sdk';
+
+const transport = createPostMessageTransport({
+    targetWindow: window.parent,
+    projectUuid: 'your-project-uuid',
+});
+
+export function App() {
+    return (
+        <LightdashProvider transport={transport}>
+            <YourDataApp />
+        </LightdashProvider>
+    );
+}
+```
+
+### Protocol messages
+
+The postMessage bridge uses three message types:
+
+| Message type | Direction | Description |
+|---|---|---|
+| `lightdash:sdk:ready` | Parent → iframe | Signals that the parent bridge is ready to handle requests. |
+| `lightdash:sdk:fetch` | iframe → Parent | A fetch request: `{ type, id, method, path, body }`. |
+| `lightdash:sdk:fetch-response` | Parent → iframe | The response: `{ type, id, result?, error? }`. |
+
+The SDK waits for the `lightdash:sdk:ready` message before sending any requests. If it does not arrive within 10 seconds, the SDK proceeds anyway to avoid blocking indefinitely.
+
+  </Tab>
+</Tabs>
+
+---
+
+## Choosing the right approach
+
+<CardGroup cols={2}>
+  <Card title="Use iframes when..." icon="window-maximize">
+    You want to embed an existing Lightdash chart or dashboard with no custom code. The viewer must be logged in to Lightdash, and you are happy with the standard Lightdash UI.
+  </Card>
+  <Card title="Use the Query SDK when..." icon="code">
+    You want full control over how data is displayed, need to combine Lightdash data with other sources, or are building a custom analytics experience that should look native to your product.
+  </Card>
+</CardGroup>

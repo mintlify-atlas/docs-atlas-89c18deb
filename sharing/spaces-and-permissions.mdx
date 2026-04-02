@@ -1,0 +1,116 @@
+---
+title: "Spaces and permissions"
+description: "Organize your charts and dashboards into Spaces, and control who can view or edit them using organization roles, project roles, and space-level access."
+---
+
+## What are Spaces?
+
+Spaces are containers for organizing your charts and dashboards within a Lightdash project. Every chart and dashboard lives in exactly one Space. You can use Spaces to group content by team, topic, or workflow — for example, a "Marketing" Space for campaign dashboards, or a "Finance" Space for revenue charts.
+
+Spaces support nesting: a Space can contain child Spaces, forming a hierarchy that mirrors your organization's structure. Each child Space either inherits permissions from its parent or enforces its own access rules.
+
+<Tabs>
+  <Tab title="Public spaces">
+    A **public** Space (`inheritsFromOrgOrProject: true`) is visible to everyone who has access to the project. Access is inherited from the organization or project roles assigned to each user — no additional space-level grants are needed.
+
+    Public Spaces are the right default for shared team content that all project members should be able to see.
+  </Tab>
+  <Tab title="Private spaces">
+    A **private** Space (`inheritsFromOrgOrProject: false`) does not inherit project-level access. Only users and groups explicitly granted access to the Space can view or edit content inside it.
+
+    Use private Spaces when you need to restrict a set of dashboards to a specific team or group before they are ready for a wider audience.
+  </Tab>
+</Tabs>
+
+---
+
+## Organization roles
+
+Every user in a Lightdash organization has one of the following organization-level roles. These roles determine baseline access to all projects unless overridden at the project level.
+
+| Role | Description |
+|---|---|
+| **Admin** | Full access to the entire organization. Can manage all projects, users, and settings. |
+| **Developer** | Can create, edit, and delete projects. Equivalent to Editor for most content operations. |
+| **Editor** | Can create, edit, and delete content across all projects. |
+| **Interactive Viewer** | Can view all projects and create new ones but cannot edit existing projects. |
+| **Viewer** | Read-only access to all projects. |
+| **Member** | No access to projects by default. Project-level permissions must be granted separately. |
+
+<Note>
+  Organization roles grant **additive** CASL abilities. An organization-level permission cannot be revoked by a project-level role — the higher permission always applies.
+</Note>
+
+---
+
+## Project-level roles
+
+In addition to organization roles, you can assign users or groups a specific role on an individual project. Project roles take precedence over the baseline organization role for that project.
+
+| Role | Description |
+|---|---|
+| **Admin** | Full control over the project, including managing users and all content. |
+| **Developer** | Can compile, edit, and manage project configuration and content. |
+| **Editor** | Can create and edit charts and dashboards. |
+| **Interactive Viewer** | Can explore data and run queries but cannot save changes. |
+| **Viewer** | Read-only access to charts and dashboards. |
+
+Project roles are defined by `ProjectMemberRole` in the Lightdash codebase and can be granted directly to a user (`project_membership`) or via a group (`group_membership`).
+
+---
+
+## Space-level roles
+
+Within a private Space, you can grant users or groups one of three Space-specific roles:
+
+| Space role | What it allows |
+|---|---|
+| **Viewer** | Can view charts and dashboards inside the Space. |
+| **Editor** | Can create, edit, and move content within the Space. |
+| **Admin** | Full control over the Space, including managing access and deleting the Space. |
+
+Space-level access can come from multiple sources:
+
+- **Direct user access** — you explicitly add a user to the Space.
+- **Group access** — a user inherits Space access through a group they belong to.
+- **Parent Space** — a child Space can inherit permissions from its parent when `inheritParentPermissions` is `true`.
+
+---
+
+## Nested Spaces and permission inheritance
+
+Spaces can be nested to an arbitrary depth. Each Space in the hierarchy has an `inheritParentPermissions` flag:
+
+- When `true`, the Space uses the same access rules as its parent (or ultimately the project/org if the root Space is public).
+- When `false`, the Space enforces its own explicit access list and does not inherit from any ancestor.
+
+The inheritance chain is resolved from the leaf Space upward to the first ancestor that has `inheritParentPermissions: false`, or to the root if all ancestors inherit.
+
+---
+
+## Sharing individual charts and dashboards
+
+Beyond Space-level access, you can share a specific chart or dashboard with users outside the Space by adjusting the item's Space or by moving it to a Space those users already have access to.
+
+To manage access for a chart or dashboard:
+
+<Steps>
+  <Step title="Open the item">
+    Navigate to the chart or dashboard you want to share.
+  </Step>
+  <Step title="Open the three-dot menu">
+    Click the **⋮** (more options) menu in the top-right corner of the item.
+  </Step>
+  <Step title="Click Move to Space">
+    Select **Move to Space** and choose a Space that the intended recipients have access to. Alternatively, change the Space's visibility to public.
+  </Step>
+  <Step title="Share the link">
+    Copy the URL from your browser address bar and send it to your collaborators. They need at least Viewer access to the Space to open the link.
+  </Step>
+</Steps>
+
+---
+
+## Groups
+
+Lightdash supports groups for managing access at scale. Instead of adding users one by one, you can create a group, add members to it, and then grant the group access to a Space or project. Space group access is tracked separately from individual user access and can be revoked at the group level without affecting individual grants.

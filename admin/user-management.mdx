@@ -1,0 +1,140 @@
+---
+title: "User management"
+description: "Invite users, assign roles at the organization and project level, manage groups, and generate personal access tokens."
+---
+
+Lightdash uses a two-tier permission model. Users have a role in the **organization** and can optionally have a different role in individual **projects**. The effective role for any action inside a project is the highest of the two.
+
+<Note>
+Organization-level roles are additive — they grant permissions on top of project-level roles, not instead of them. If a user has `viewer` at the org level but `editor` on a specific project, they have editor capabilities in that project.
+</Note>
+
+## Organization roles
+
+Every member of an organization is assigned one of the following roles. These roles control what a user can do across all projects in the organization by default.
+
+| Role | Description |
+|---|---|
+| **Member** | No access to projects by default. Project-level permissions must be set separately. Can view their own job status and organization member directory. |
+| **Viewer** | Read-only access to all projects. Can view dashboards, charts, spaces, tags, and export CSVs. |
+| **Interactive Viewer** | Everything a Viewer can do, plus: run ad-hoc explores, view underlying data, create scheduled deliveries, post dashboard comments, and use the Semantic Viewer and Google Sheets integration. |
+| **Editor** | Everything an Interactive Viewer can do, plus: create and manage spaces and content in all projects, manage pinned items, tags, and the metrics tree. |
+| **Developer** | Everything an Editor can do, plus: run SQL Runner, manage virtual views and pre-aggregations, validate content, access source code, compile and deploy projects, and create preview projects. |
+| **Admin** | Full access to the entire organization. Manage projects, users, groups, organization settings, warehouse credentials, scheduled deliveries, deleted content, and the Git integration. |
+
+<Info>
+The **Member** role is useful when you want to add users to the organization (so they can receive invites to specific projects) without granting them blanket access to all projects.
+</Info>
+
+## Project roles
+
+Each project can have its own set of user roles, assigned independently of the org-level role. Project roles use the same names as organization roles, with the same relative capability ordering.
+
+| Role | Key capabilities |
+|---|---|
+| **Viewer** | View dashboards, charts, and spaces; export CSVs. |
+| **Interactive Viewer** | Everything Viewer can do, plus explore data, view underlying records, create scheduled deliveries, and use the Semantic Viewer. |
+| **Editor** | Everything Interactive Viewer can do, plus create/manage spaces and content, manage jobs and pinned items. |
+| **Developer** | Everything Editor can do, plus SQL Runner, virtual views, pre-aggregations, source code access, project compilation and deployment, and content-as-code. |
+| **Admin** | Everything Developer can do, plus manage project settings, user access, all spaces and content, and scheduled deliveries. |
+
+Roles also inherit upward: a project `developer` has all `editor` permissions, an `editor` has all `interactive_viewer` permissions, and so on.
+
+### Role resolution
+
+When a user accesses a project, Lightdash evaluates three sources of role for that project:
+
+1. **Organization role** — their org-level role, translated to the equivalent project-level capability.
+2. **Group role** — the highest role granted through any group they belong to that has access to the project.
+3. **Project role** — a role set directly on the user for that specific project.
+
+The user gets the **highest** of these three roles.
+
+## Inviting users
+
+Only organization **Admins** can invite new users.
+
+<Steps>
+  <Step title="Open the Members settings page">
+    In Lightdash, go to **Settings → Members**. You see a list of current organization members.
+  </Step>
+  <Step title="Send an invitation">
+    Click **Invite user**. Enter the user's email address and choose the organization role you want to assign them. Click **Send invite**.
+
+    Lightdash sends the user an email with a time-limited invite link.
+  </Step>
+  <Step title="Share an invite link (optional)">
+    If email delivery is not an option, click **Copy invite link** to get a direct URL you can share manually. Invite links expire after a set period. If a link has expired, generate a new one from the Members page.
+  </Step>
+  <Step title="Set project access">
+    After the user accepts their invite, navigate to **Settings → Project access** within any project to assign a project-level role, or leave them to inherit access from their organization role.
+  </Step>
+</Steps>
+
+<Note>
+A user whose invite has expired (`isInviteExpired: true`) or who has no authentication method yet (`isPending: true`) will appear in the Members list but cannot log in until a new invite is sent or they complete registration.
+</Note>
+
+## Updating and removing members
+
+From **Settings → Members**, admins can:
+
+- **Change a member's org role** by clicking the role dropdown next to their name.
+- **Deactivate a member** to prevent them from logging in without removing their history.
+- **Remove a member** to delete their membership from the organization entirely.
+
+## Groups
+
+Groups let you assign project access to a collection of users at once, rather than managing permissions user-by-user.
+
+A group has:
+- A **name** visible across the UI.
+- A list of **members** (identified by `userUuid`).
+- An **organization** it belongs to (`organizationUuid`).
+
+Only organization **Admins** can create and manage groups (**Settings → Groups**).
+
+### Adding users to a group
+
+1. Go to **Settings → Groups**.
+2. Click the group name to open it.
+3. Use the member search to add users by name or email.
+4. Click **Save**.
+
+### Assigning a group to a project
+
+Once a group exists, go to the target project's **Settings → Project access** and add the group with the desired project role. Every member of that group inherits that role (subject to the role resolution rules above).
+
+## Personal access tokens
+
+Personal access tokens (PATs) let you authenticate as yourself with the Lightdash REST API and CLI without using your session credentials. A PAT carries your full user permissions.
+
+Each token has:
+- A **description** to identify its purpose.
+- An optional **expiry date** (`expiresAt`). If not set, the token does not expire automatically.
+- Timestamps for when it was created (`createdAt`), last used (`lastUsedAt`), and last rotated (`rotatedAt`).
+
+<Warning>
+Treat PATs like passwords. Anyone with a token can act as you within Lightdash. Store them in a secrets manager or environment variable — never hard-code them in source files.
+</Warning>
+
+### Creating a personal access token
+
+<Steps>
+  <Step title="Open your account settings">
+    Click your avatar in the bottom-left corner and select **Account settings**.
+  </Step>
+  <Step title="Go to Personal access tokens">
+    Select the **Personal access tokens** tab.
+  </Step>
+  <Step title="Generate a token">
+    Click **Generate new token**. Enter a description that identifies what the token is for (for example, `CI pipeline` or `local CLI`). Optionally set an expiry date. Click **Generate**.
+  </Step>
+  <Step title="Copy the token">
+    Lightdash displays the token value **once**. Copy it immediately and store it securely. You cannot retrieve the value again after closing the dialog.
+  </Step>
+</Steps>
+
+### Revoking a token
+
+To revoke a token, find it in the **Personal access tokens** list and click **Delete**. The token is immediately invalidated.

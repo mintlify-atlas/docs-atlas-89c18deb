@@ -1,80 +1,241 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Quick Start"
+description: "Get from zero to your first Lightdash chart in under 10 minutes — using Lightdash Cloud or your own self-hosted instance."
 ---
 
-## Get started in three steps
+Lightdash connects to your dbt project and lets your whole team explore data without writing SQL. This guide walks you through creating an account or spinning up a self-hosted instance, connecting a dbt project, and deploying your first metrics with the CLI.
 
-Get your documentation site running locally and make your first customization.
+## Before you start
 
-### Step 1: Set up your local environment
+You'll need:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+- A dbt project with at least one model
+- A data warehouse supported by Lightdash (BigQuery, Snowflake, Postgres, Redshift, Databricks, or Trino)
+- Node.js 20+ installed locally (for the CLI)
 
-### Step 2: Deploy your changes
+## Choose your path
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+<Tabs>
+  <Tab title="Lightdash Cloud">
+    <Steps>
+      <Step title="Create a free account">
+        Go to [app.lightdash.cloud/register](https://app.lightdash.cloud/register) and sign up. No credit card required to start a free trial.
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+        Once you sign in you'll land on the project setup screen.
+      </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+      <Step title="Connect your data warehouse">
+        Select your warehouse type from the list: **BigQuery**, **Snowflake**, **PostgreSQL**, **Redshift**, **Databricks**, or **Trino**.
 
-### Step 3: Go live
+        Fill in the connection credentials for your warehouse. The fields vary by warehouse type — for example, Snowflake requires an account identifier and role, while BigQuery uses a service account key file.
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+        Click **Test connection** to verify Lightdash can reach your warehouse before proceeding.
+
+        <Tip>
+          Use a read-only service account or role for Lightdash. It only needs `SELECT` access to your data.
+        </Tip>
+      </Step>
+
+      <Step title="Connect your dbt project">
+        Choose how Lightdash should access your dbt project:
+
+        - **dbt Cloud** — Connect via the dbt Cloud API using your service token
+        - **GitHub / GitLab / Azure DevOps** — Point Lightdash at your repository and branch
+        - **CLI (local)** — Deploy directly from your machine using the Lightdash CLI
+
+        For the fastest path, select **CLI** and follow the CLI deployment steps in the next section.
+      </Step>
+
+      <Step title="Install the Lightdash CLI">
+        Install the CLI globally with npm:
+
+        ```bash
+        npm install -g @lightdash/cli
+        ```
+
+        Verify the installation:
+
+        ```bash
+        lightdash --version
+        ```
+      </Step>
+
+      <Step title="Authenticate the CLI">
+        Log in to your Lightdash Cloud instance:
+
+        ```bash
+        lightdash login app
+        ```
+
+        This opens a browser window for OAuth authentication. After you approve, the CLI saves your credentials locally.
+
+        <Note>
+          `app` is a shorthand that resolves to `https://app.lightdash.cloud`. For EU-hosted accounts, use `lightdash login eu1` instead.
+        </Note>
+      </Step>
+
+      <Step title="Deploy your dbt project">
+        Navigate to your dbt project directory and run:
+
+        ```bash
+        lightdash deploy
+        ```
+
+        The CLI compiles your dbt project, reads the manifest, and uploads all models with their Lightdash metadata to your Lightdash project. You'll see output like:
+
+        ```
+        ✔ Compiled dbt project
+        ✔ Fetched warehouse catalog
+        ✔ Deployed 12 explores to Lightdash
+        Done 🕶
+        ```
+
+        <Tip>
+          On subsequent deploys you can skip the dbt compile step if your manifest is already up to date: `lightdash deploy --skip-dbt-compile`
+        </Tip>
+      </Step>
+
+      <Step title="Build your first chart">
+        Open Lightdash in your browser. You'll see your dbt models listed as **Explores** in the sidebar.
+
+        1. Click any Explore to open it
+        2. In the left panel, expand a model to see its dimensions and metrics
+        3. Click a metric (for example, **Order count**) to add it to your query
+        4. Click a dimension (for example, **Order date**) to add a grouping
+        5. Click **Run query** to execute
+        6. Switch chart type using the toolbar — try **Bar chart** or **Line chart**
+        7. Click **Save chart** to give it a name and save it to a Space
+
+        Your first chart is now saved and ready to share with your team.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Self-hosted">
+    <Steps>
+      <Step title="Install Lightdash with Docker Compose">
+        Clone the repository and run the install script:
+
+        ```bash
+        git clone https://github.com/lightdash/lightdash
+        cd lightdash
+        ./scripts/install.sh
+        ```
+
+        The script creates a `.env` file and starts all required services. See [Self-hosting Lightdash](/self-hosting) for full configuration options including Kubernetes/Helm.
+
+        <Note>
+          The install script is designed for local or development use. For production deployments, review the [self-hosting guide](/self-hosting) before exposing Lightdash to the internet.
+        </Note>
+      </Step>
+
+      <Step title="Open Lightdash and create your organization">
+        Once the containers are running, open `http://localhost:8080` in your browser.
+
+        Create the first admin account for your organization. This account has full access to all projects and settings.
+      </Step>
+
+      <Step title="Connect your data warehouse">
+        From the setup screen, select your warehouse type and enter your connection credentials.
+
+        Click **Test connection** to confirm Lightdash can reach your warehouse.
+      </Step>
+
+      <Step title="Install the Lightdash CLI">
+        Install the CLI globally:
+
+        ```bash
+        npm install -g @lightdash/cli
+        ```
+      </Step>
+
+      <Step title="Authenticate the CLI">
+        Log in to your local instance:
+
+        ```bash
+        lightdash login http://localhost:8080
+        ```
+
+        The CLI opens a browser window for OAuth. After authenticating, your credentials are saved locally.
+
+        For non-interactive environments (CI/CD), use an API token instead:
+
+        ```bash
+        lightdash login http://localhost:8080 --token YOUR_API_TOKEN
+        ```
+      </Step>
+
+      <Step title="Deploy your dbt project">
+        Navigate to your dbt project directory and deploy:
+
+        ```bash
+        lightdash deploy
+        ```
+
+        The CLI compiles your dbt project and uploads all models and Lightdash metadata to your instance.
+      </Step>
+
+      <Step title="Build your first chart">
+        Open Lightdash in your browser and click any Explore in the sidebar.
+
+        1. Select a metric and a dimension from the left panel
+        2. Click **Run query**
+        3. Choose a chart type from the toolbar
+        4. Click **Save chart** to save it to a Space
+
+        Your first chart is saved and shareable with your team.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## CLI command reference
+
+The three commands you'll use most often:
+
+<CodeGroup>
+
+```bash Install
+npm install -g @lightdash/cli
+```
+
+```bash Authenticate
+# Lightdash Cloud
+lightdash login app
+
+# Self-hosted
+lightdash login https://your-lightdash.domain.com
+
+# With API token (for CI/CD)
+lightdash login https://your-lightdash.domain.com --token YOUR_TOKEN
+```
+
+```bash Deploy
+# Full deploy (compiles dbt + uploads)
+lightdash deploy
+
+# Skip dbt compile if manifest is current
+lightdash deploy --skip-dbt-compile
+
+# Create a new project on first deploy
+lightdash deploy --create "My Project"
+```
+
+</CodeGroup>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Add metrics to your dbt YAML" icon="chart-line" href="/metrics/dimensions-and-metrics">
+    Learn how to define dimensions and metrics in your existing dbt schema files
+  </Card>
+  <Card title="Set up CI/CD with preview environments" icon="code-branch" href="/developer/preview-environments">
+    Use `lightdash preview` and `lightdash start-preview` in your CI pipeline to test changes before merging
+  </Card>
+  <Card title="Invite your team" icon="users" href="/admin/user-management">
+    Add teammates and configure roles and permissions for your organization
+  </Card>
+  <Card title="Self-host in production" icon="server" href="/self-hosting">
+    Deploy Lightdash on Kubernetes with Helm for a production-grade setup
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

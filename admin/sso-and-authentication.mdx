@@ -1,0 +1,136 @@
+---
+title: "SSO and authentication"
+description: "Configure how users authenticate to Lightdash — email/password, Google OAuth, OIDC/SAML providers, and personal access tokens for API access."
+---
+
+Lightdash supports several authentication methods. The methods available to your organization depend on your deployment configuration.
+
+<Tabs>
+  <Tab title="Email and password">
+    The default method. Users register with an email address and choose a password. On every login, Lightdash validates the credentials against its own user store.
+
+    No additional configuration is required to enable email/password login.
+  </Tab>
+  <Tab title="Google OAuth">
+    Users authenticate with their Google account. On first login, Lightdash creates a linked identity (`issuerType: google`) tied to their email address.
+
+    To enable Google OAuth, your Lightdash instance must be configured with a Google OAuth client ID and secret. Once enabled, users see a **Sign in with Google** button on the login page and can connect their Google account from **Account settings → Connected accounts**.
+  </Tab>
+  <Tab title="Okta">
+    Lightdash connects to Okta as an OpenID Connect (OIDC) identity provider (`issuerType: okta`). Users are redirected to your Okta tenant to authenticate and then returned to Lightdash.
+
+    <Note>
+    Okta OIDC integration is an enterprise feature. Contact your Lightdash account team to enable it.
+    </Note>
+
+    To configure Okta, set the following in your Lightdash deployment:
+    - Okta domain
+    - OAuth client ID and secret
+    - Authorized redirect URI pointing to your Lightdash instance
+  </Tab>
+  <Tab title="OneLogin">
+    Lightdash supports OneLogin as an OIDC identity provider (`issuerType: oneLogin`). The setup follows the same pattern as Okta — configure your OneLogin application with the Lightdash redirect URI and provide the client credentials to Lightdash.
+
+    <Note>
+    OneLogin OIDC integration is an enterprise feature.
+    </Note>
+  </Tab>
+  <Tab title="Azure AD">
+    Lightdash supports Azure Active Directory (`issuerType: azuread`) for organizations on Microsoft 365. Users sign in with their work or school Microsoft account.
+
+    <Note>
+    Azure AD integration is an enterprise feature.
+    </Note>
+
+    To configure Azure AD:
+    1. Register a new application in the Azure portal.
+    2. Set the redirect URI to `https://<your-lightdash-host>/api/v1/oauth/azuread/callback`.
+    3. Grant the `openid`, `profile`, and `email` Microsoft Graph permissions.
+    4. Provide the tenant ID, client ID, and client secret to Lightdash.
+  </Tab>
+  <Tab title="Generic OIDC">
+    For identity providers not listed above, Lightdash supports any standard OpenID Connect provider (`issuerType: oidc`). This covers providers such as Auth0, Cognito, Keycloak, and others.
+
+    <Note>
+    Generic OIDC is an enterprise feature.
+    </Note>
+
+    Configure your provider's issuer URL, client ID, and client secret in your Lightdash deployment settings.
+  </Tab>
+</Tabs>
+
+## How identities work
+
+When a user authenticates via an external provider for the first time, Lightdash creates an **OpenID identity** record that links the external account to their Lightdash user:
+
+| Field | Description |
+|---|---|
+| `subject` | The unique user identifier from the external provider. |
+| `issuer` | The URL of the identity provider. |
+| `issuerType` | One of `google`, `okta`, `oneLogin`, `azuread`, `oidc`, `snowflake`, `databricks`, `slack`. |
+| `email` | The email address returned by the provider. |
+
+A single Lightdash user can have multiple linked identities (for example, both email/password and Google OAuth). Users can view and manage their connected accounts from **Account settings → Connected accounts**.
+
+## Snowflake and Databricks SSO
+
+When a project is connected to Snowflake or Databricks with `requireUserCredentials: true`, individual users authenticate to the warehouse with their own credentials rather than a shared service account. Lightdash stores a refresh token per user for each warehouse connection.
+
+- **Snowflake** — supports password, private key, SSO (external browser), and OAuth (`issuerType: snowflake`).
+- **Databricks** — supports personal access token, OAuth M2M (service principal), and OAuth U2M (`issuerType: databricks`).
+
+## SAML (enterprise)
+
+<Note>
+SAML 2.0 is an enterprise-only feature. It is not available on self-hosted Community Edition deployments without an enterprise license.
+</Note>
+
+SAML lets your identity provider assert that a user is authenticated without them entering credentials in Lightdash. The SAML flow is:
+
+1. User visits your Lightdash URL.
+2. Lightdash redirects to your IdP.
+3. The IdP authenticates the user and posts a signed SAML assertion back to Lightdash.
+4. Lightdash validates the assertion and creates or updates the user's session.
+
+Contact your Lightdash account team for the SAML configuration guide specific to your IdP.
+
+## Personal access tokens for API and CLI
+
+Personal access tokens (PATs) are the recommended method for non-interactive authentication — CI/CD pipelines, scripts, and the Lightdash CLI.
+
+### Creating a PAT
+
+See [Personal access tokens](/admin/user-management#personal-access-tokens) in the user management guide for step-by-step instructions.
+
+### Using a PAT with the CLI
+
+```bash
+lightdash login --token <your-token>
+```
+
+After running this command, the CLI stores the token locally and uses it for all subsequent commands in that session.
+
+### Using a PAT with the REST API
+
+Pass the token in the `Authorization` header, prefixed with `ApiKey`:
+
+```bash
+curl -H "Authorization: ApiKey <your-token>" \
+  https://<your-lightdash-host>/api/v1/org/projects
+```
+
+All Lightdash API endpoints accept this header. The token identifies you as the user who created it and carries your full organization and project permissions.
+
+<Warning>
+PATs do not expire unless you set an expiry date when creating them. Rotate tokens regularly and revoke any that are no longer needed. If a token is compromised, delete it immediately from **Account settings → Personal access tokens**.
+</Warning>
+
+## Login options and forced redirects
+
+Lightdash returns the available login options for a given instance via the `GET /api/v1/login-options` endpoint. The response includes:
+
+- `showOptions` — the list of login methods to display on the login screen (e.g., `email`, `google`, `azuread`).
+- `forceRedirect` — if `true`, users are sent directly to the external provider without seeing the Lightdash login page.
+- `redirectUri` — the URI to redirect to after authentication completes.
+
+This allows organizations that enforce SSO to prevent users from bypassing their IdP by logging in with email/password.

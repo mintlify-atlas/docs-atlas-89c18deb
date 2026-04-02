@@ -1,122 +1,107 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Lightdash",
+  "theme": "maple",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#847cfc",
+    "light": "#7c7c7c",
+    "dark": "#040404"
   },
   "favicon": "/favicon.svg",
+  "logo": {
+    "light": "https://media.brand.dev/d7a4e474-7c77-40b6-acad-258f2762c410.svg",
+    "dark": "https://media.brand.dev/d7a4e474-7c77-40b6-acad-258f2762c410.svg"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/lightdash/lightdash"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/lightdash/lightdash"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "self-hosting"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Connect Your Data",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "connect-project/overview",
+              "connect-project/warehouses",
+              "connect-project/dbt-connection"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Building Metrics",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "metrics/dimensions-and-metrics",
+              "metrics/metric-types",
+              "metrics/filters-and-calculations"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Charts & Dashboards",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "charts/exploring-data",
+              "charts/chart-types",
+              "dashboards/building-dashboards"
+            ]
+          },
+          {
+            "group": "Collaboration & Sharing",
+            "pages": [
+              "sharing/spaces-and-permissions",
+              "sharing/scheduled-deliveries",
+              "sharing/embedding"
+            ]
+          },
+          {
+            "group": "CI/CD & Developer Tools",
+            "pages": [
+              "developer/cli-overview",
+              "developer/preview-environments",
+              "developer/charts-as-code"
+            ]
+          },
+          {
+            "group": "Administration",
+            "pages": [
+              "admin/organizations-and-projects",
+              "admin/user-management",
+              "admin/sso-and-authentication"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "CLI Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "CLI Commands",
             "pages": [
-              "api-reference/introduction"
-            ]
-          },
-          {
-            "group": "Endpoint examples",
-            "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "cli/login",
+              "cli/deploy",
+              "cli/preview",
+              "cli/generate",
+              "cli/validate",
+              "cli/download-upload"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

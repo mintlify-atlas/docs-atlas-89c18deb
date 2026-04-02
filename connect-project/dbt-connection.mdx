@@ -1,0 +1,220 @@
+---
+title: "dbt project connection"
+description: "Connect Lightdash to your dbt project using dbt Cloud, a git repository, or the Lightdash CLI. Lightdash reads your compiled manifest to discover models, columns, metrics, and metadata."
+---
+
+Lightdash works by reading your compiled dbt `manifest.json`. Choose the connection type that matches how your team runs dbt.
+
+<Note>
+  Lightdash supports dbt versions **v1.4 through v1.11**, plus `latest` (which always tracks the highest supported version). Set `dbtVersion` when creating or editing your project to pin to a specific version if needed.
+</Note>
+
+## What Lightdash reads from dbt
+
+When Lightdash fetches your manifest it extracts:
+
+- **Models** — every non-ephemeral model becomes an explore in the UI
+- **Columns** — names, data types, and the `description` field from your schema YAML
+- **Dimensions** — any `meta.lightdash.dimension` blocks on columns
+- **Metrics** — any `meta.lightdash.metrics` blocks on models or columns
+- **Tags** — model and column tags for filtering explores and fields
+- **Joins** — `meta.lightdash.joins` definitions that let users pivot across related tables
+- **Descriptions** — surfaced throughout the Explore and chart interfaces
+- **Groups and labels** — used to organize fields in the field picker
+
+Lightdash does **not** run `dbt compile` or modify your project. It only reads the manifest you provide and runs the SQL your users request directly against your warehouse.
+
+## Connection types
+
+<Tabs>
+
+  <Tab title="dbt Cloud">
+
+    Use this connection type if your team runs dbt inside dbt Cloud. Lightdash calls the dbt Cloud Discovery API to fetch the compiled manifest for a specific environment.
+
+    ### Required fields
+
+    | Field | Description |
+    |---|---|
+    | `api_key` | A dbt Cloud [service token](https://docs.getdbt.com/docs/dbt-cloud-apis/service-tokens) with **Metadata Only** or **Developer** permissions |
+    | `environment_id` | Numeric ID of the dbt Cloud environment to read from (find it in the environment URL) |
+
+    ### Optional fields
+
+    | Field | Description |
+    |---|---|
+    | `discovery_api_endpoint` | Override the Discovery API base URL. Use this for dbt Cloud multi-tenant regions other than `https://metadata.cloud.getdbt.com` or for single-tenant deployments. |
+    | `tags` | List of dbt model tags. When set, Lightdash only exposes models that carry at least one of these tags. |
+
+    ### How it works
+
+    <Steps>
+      <Step title="Create a dbt Cloud service token">
+        In dbt Cloud, go to **Account Settings → Service Tokens** and create a token with at least **Metadata Only** access.
+      </Step>
+      <Step title="Find your environment ID">
+        Open your dbt Cloud environment. The URL contains the environment ID:
+        ```
+        https://cloud.getdbt.com/accounts/{account_id}/environments/{environment_id}/
+        ```
+      </Step>
+      <Step title="Enter credentials in Lightdash">
+        In **Project Settings → dbt Connection**, select **dbt Cloud IDE** and enter your `api_key` and `environment_id`.
+      </Step>
+      <Step title="Refresh">
+        Click **Refresh dbt** to pull the latest manifest from dbt Cloud. Lightdash will fetch the manifest for the most recent successful job run in that environment.
+      </Step>
+    </Steps>
+
+    <Warning>
+      Lightdash reads the manifest from the last **successful** run in the selected environment. If no job has run yet, the refresh will fail with a manifest not found error.
+    </Warning>
+
+  </Tab>
+
+  <Tab title="dbt CLI (Lightdash deploy)">
+
+    Use this connection type when you run dbt locally or in CI. You push the compiled manifest to Lightdash using the `lightdash deploy` command from the Lightdash CLI.
+
+    This is the most flexible option — it works with any dbt setup, any cloud provider, and any CI system.
+
+    ### How it works
+
+    <Steps>
+      <Step title="Install the Lightdash CLI">
+        ```bash
+        npm install -g @lightdash/cli
+        ```
+      </Step>
+      <Step title="Authenticate the CLI">
+        ```bash
+        lightdash login https://your-lightdash-instance.com
+        ```
+        You will be prompted for an API key or to log in via browser.
+      </Step>
+      <Step title="Compile your dbt project">
+        ```bash
+        dbt compile
+        ```
+        This produces a `manifest.json` in your `target/` directory.
+      </Step>
+      <Step title="Deploy to Lightdash">
+        ```bash
+        lightdash deploy --project <your-project-uuid>
+        ```
+        The CLI reads the `manifest.json` from `target/` (or a path you specify with `--profile`) and uploads it to Lightdash.
+      </Step>
+    </Steps>
+
+    ### Optional dbt project settings
+
+    When you select **dbt CLI** (`dbt` type) in the project settings you can also configure:
+
+    | Field | Description |
+    |---|---|
+    | `profiles_dir` | Path to the directory containing your `profiles.yml` (defaults to `~/.dbt`) |
+    | `project_dir` | Path to your dbt project root (defaults to the current working directory) |
+    | `target` | dbt target name to use (overrides the default target in your profile) |
+    | `environment` | List of `{key, value}` environment variable pairs injected during dbt runs |
+    | `selector` | dbt selector expression to limit which models are included |
+
+    <Tip>
+      In CI pipelines, run `dbt compile && lightdash deploy` as a post-merge step to keep your Lightdash project in sync with every change to your dbt project.
+    </Tip>
+
+  </Tab>
+
+  <Tab title="Git repository">
+
+    Lightdash can connect directly to a git repository, clone your project, install dependencies, and compile the manifest on demand. This option supports GitHub, GitLab, Bitbucket, and Azure DevOps.
+
+    ### GitHub
+
+    | Field | Description |
+    |---|---|
+    | `repository` | Full repository path in `owner/repo` format (e.g. `acme/analytics`) |
+    | `branch` | Branch name to compile from (e.g. `main`) |
+    | `project_sub_path` | Relative path within the repository to the dbt project root (use `.` if the project is at the repo root) |
+    | `authorization_method` | `personal_access_token` or `installation_id` (GitHub App) |
+    | `personal_access_token` | GitHub personal access token with `repo` scope (used with `personal_access_token` method) |
+    | `installation_id` | GitHub App installation ID (used with `installation_id` method) |
+    | `host_domain` | Override the GitHub API host for GitHub Enterprise Server deployments |
+    | `target` | dbt target name |
+    | `environment` | List of `{key, value}` environment variable pairs injected during compilation |
+    | `selector` | dbt selector expression to limit which models are compiled |
+
+    ### GitLab
+
+    | Field | Description |
+    |---|---|
+    | `repository` | Full repository path (e.g. `acme/analytics`) |
+    | `branch` | Branch name to compile from |
+    | `project_sub_path` | Relative path to the dbt project root within the repository |
+    | `personal_access_token` | GitLab personal access token with `read_repository` scope |
+    | `host_domain` | Override the GitLab API host for self-managed GitLab deployments |
+    | `target` | dbt target name |
+    | `environment` | List of `{key, value}` environment variable pairs |
+    | `selector` | dbt selector expression |
+
+    ### Bitbucket
+
+    | Field | Description |
+    |---|---|
+    | `repository` | Repository path in `workspace/repo-slug` format |
+    | `branch` | Branch name to compile from |
+    | `project_sub_path` | Relative path to the dbt project root |
+    | `username` | Bitbucket username |
+    | `personal_access_token` | Bitbucket app password with `repository:read` permission |
+    | `host_domain` | Override the Bitbucket API host for Bitbucket Data Center deployments |
+    | `target` | dbt target name |
+    | `environment` | List of `{key, value}` environment variable pairs |
+    | `selector` | dbt selector expression |
+
+    ### Azure DevOps
+
+    | Field | Description |
+    |---|---|
+    | `organization` | Azure DevOps organization name |
+    | `project` | Azure DevOps project name |
+    | `repository` | Repository name within the project |
+    | `branch` | Branch name to compile from |
+    | `project_sub_path` | Relative path to the dbt project root |
+    | `personal_access_token` | Azure DevOps personal access token with **Code (Read)** scope |
+    | `target` | dbt target name |
+    | `environment` | List of `{key, value}` environment variable pairs |
+    | `selector` | dbt selector expression |
+
+    <Note>
+      For all git-based connections, Lightdash clones the repository, runs `dbt deps` and `dbt compile`, then reads the resulting `manifest.json`. The clone and compile happen inside Lightdash's backend, so your warehouse credentials in `profiles.yml` must match the warehouse connection configured in your Lightdash project.
+    </Note>
+
+  </Tab>
+
+</Tabs>
+
+## dbt version compatibility
+
+Lightdash supports dbt manifest schema versions **v7 through v12** (corresponding to dbt v1.4–v1.11) and the dbt Fusion manifest format (v20).
+
+```
+dbt v1.4  →  manifest v7
+dbt v1.5  →  manifest v8
+dbt v1.6  →  manifest v9
+dbt v1.7  →  manifest v10
+dbt v1.8  →  manifest v11
+dbt v1.9  →  manifest v12
+dbt v1.10 →  manifest v12
+dbt v1.11 →  manifest v12
+```
+
+<Warning>
+  Manifest versions below v7 (dbt older than v1.4) are not supported. If you see a parse error mentioning an unsupported manifest version, upgrade your dbt installation.
+</Warning>
+
+## Refreshing your project
+
+After the initial connection is saved, Lightdash does not automatically sync on every dbt run. You trigger a sync in one of three ways:
+
+1. **Manual refresh** — Click **Refresh dbt** in **Project Settings** or from the Explore sidebar.
+2. **`lightdash deploy`** — Running the CLI command automatically triggers a refresh after uploading the manifest.
+3. **Scheduled refresh** — Configure a cron-based refresh in **Project Settings → Syncs** (available on dbt Cloud and git-based connection types).

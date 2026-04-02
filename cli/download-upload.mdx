@@ -1,0 +1,246 @@
+---
+title: "download / upload"
+description: "Download charts and dashboards as YAML files, and upload them back to any Lightdash project."
+---
+
+## Overview
+
+The `download` and `upload` commands implement a **charts-as-code** workflow. You can version-control your Lightdash content (charts, dashboards, and spaces) as YAML files and promote them across projects.
+
+Typical workflow:
+
+1. Run `lightdash download` to export content from a project into YAML files.
+2. Edit the YAML files or commit them to git.
+3. Run `lightdash upload` to push the files to the same or a different project.
+
+Downloaded files are organized by default into a flat `lightdash/` directory:
+
+```
+lightdash/
+├── charts/
+│   ├── weekly-revenue.yml
+│   └── customer-churn.yml
+├── dashboards/
+│   └── exec-summary.yml
+├── marketing.space.yml
+└── .lightdash-metadata.json
+```
+
+With `--nested`, files are organized by project and space:
+
+```
+lightdash/
+└── my-project/
+    └── marketing/
+        ├── charts/
+        └── dashboards/
+```
+
+---
+
+## `lightdash download`
+
+```bash
+lightdash download [options]
+```
+
+Downloads all charts and dashboards from the selected project as YAML files. Also writes space definition files (`.space.yml`) and a metadata file (`.lightdash-metadata.json`) that tracks download timestamps.
+
+### Options
+
+<ParamField path="--charts" type="string[]">
+  Download only specific charts. Accepts chart slugs, UUIDs, or URLs. Aliased as `-c`. Defaults to all charts when omitted.
+</ParamField>
+
+<ParamField path="--dashboards" type="string[]">
+  Download only specific dashboards. Accepts dashboard slugs, UUIDs, or URLs. Aliased as `-d`. Defaults to all dashboards when omitted.
+</ParamField>
+
+<ParamField path="--language-map" type="boolean">
+  Generate language map files (`<slug>.language.map.yml`) alongside each chart and dashboard. Useful for localization. Aliased as `-l`.
+</ParamField>
+
+<ParamField path="--path" type="string">
+  Custom output directory path. Defaults to `./lightdash` in the current directory. Aliased as `-p`.
+</ParamField>
+
+<ParamField path="--nested" type="boolean">
+  Organize downloads in nested folders by project and space (`<project>/<space>/charts/` and `<project>/<space>/dashboards/`). Defaults to flat structure.
+</ParamField>
+
+<ParamField path="--project" type="string">
+  UUID of the project to download from. Uses the currently selected project if omitted.
+</ParamField>
+
+<ParamField path="--skip-spaces" type="boolean">
+  Skip writing space metadata files (`.space.yml`) during download.
+</ParamField>
+
+<ParamField path="--verbose" type="boolean">
+  Enable verbose output.
+</ParamField>
+
+### Examples
+
+<CodeGroup>
+
+```bash Download all content
+# Download all charts, dashboards, and spaces
+lightdash download
+
+# Download to a custom directory
+lightdash download --path ./content
+
+# Download with nested folder structure
+lightdash download --nested
+```
+
+```bash Download specific content
+# Download a single chart by slug
+lightdash download --charts weekly-revenue
+
+# Download multiple charts
+lightdash download --charts weekly-revenue customer-churn
+
+# Download a chart by URL
+lightdash download --charts "https://app.lightdash.cloud/projects/abc/saved/xyz"
+
+# Download a specific dashboard
+lightdash download --dashboards exec-summary
+
+# Download from a specific project
+lightdash download --project <project-uuid>
+```
+
+```bash Language maps
+# Generate language maps alongside downloaded content
+lightdash download --language-map
+```
+
+</CodeGroup>
+
+---
+
+## `lightdash upload`
+
+```bash
+lightdash upload [options]
+```
+
+Uploads charts and dashboards from local YAML files to the selected Lightdash project. By default, only files that have changed since the last download (tracked by `.lightdash-metadata.json`) are uploaded. Use `--force` to upload everything regardless of local changes.
+
+<Note>
+  Run `lightdash download` at least once before uploading, so that the `lightdash/` directory and metadata file exist. If you are uploading to a new project for the first time, use `--force`.
+</Note>
+
+### Options
+
+<ParamField path="--charts" type="string[]">
+  Upload only specific charts by slug. Aliased as `-c`.
+</ParamField>
+
+<ParamField path="--dashboards" type="string[]">
+  Upload only specific dashboards by slug. Aliased as `-d`.
+</ParamField>
+
+<ParamField path="--force" type="boolean">
+  Upload all files even if no local changes are detected. Use this when uploading to a new project.
+</ParamField>
+
+<ParamField path="--path" type="string">
+  Path to the directory containing charts and dashboards to upload. Defaults to `./lightdash`. Aliased as `-p`.
+</ParamField>
+
+<ParamField path="--project" type="string">
+  UUID of the project to upload to. Uses the currently selected project if omitted.
+</ParamField>
+
+<ParamField path="--skip-space-create" type="boolean">
+  Skip space creation if a space referenced in a YAML file does not exist in the target project. Charts whose space is missing are skipped.
+</ParamField>
+
+<ParamField path="--public" type="boolean">
+  Create new spaces as public instead of private. Has no effect on existing spaces.
+</ParamField>
+
+<ParamField path="--concurrency" type="number" default="1">
+  Number of charts and dashboards to upload in parallel. Maximum: 1000. Higher values improve throughput but may cause race conditions on space creation; the CLI handles this automatically with a two-phase upload.
+</ParamField>
+
+<ParamField path="--include-charts" type="boolean">
+  Also upload charts that are referenced by the specified `--dashboards`. Useful when promoting dashboards along with their embedded charts.
+</ParamField>
+
+<ParamField path="--validate" type="boolean">
+  Run a validation check on each chart and dashboard after uploading. Validation errors are reported but do not fail the upload.
+</ParamField>
+
+<ParamField path="--gzip" type="boolean">
+  Enable gzip compression on request bodies. Useful for large uploads.
+</ParamField>
+
+<ParamField path="--verbose" type="boolean">
+  Enable verbose output.
+</ParamField>
+
+### Examples
+
+<CodeGroup>
+
+```bash Upload all content
+# Upload all changed content to the current project
+lightdash upload
+
+# Upload everything (force, useful for a new project)
+lightdash upload --force
+
+# Upload to a specific project
+lightdash upload --project <project-uuid> --force
+```
+
+```bash Upload specific content
+# Upload a single chart by slug
+lightdash upload --charts weekly-revenue
+
+# Upload specific dashboards and their embedded charts
+lightdash upload --dashboards exec-summary --include-charts
+
+# Upload from a custom directory
+lightdash upload --path ./my-content --force
+```
+
+```bash CI/CD pipeline
+# Promote content from staging to production
+lightdash login app --token $LIGHTDASH_API_TOKEN --non-interactive
+
+# Download from staging
+lightdash download --project $STAGING_PROJECT_UUID
+
+# Upload to production
+lightdash upload --project $PRODUCTION_PROJECT_UUID --force --validate
+```
+
+```bash Performance tuning
+# Upload with 5 parallel workers
+lightdash upload --concurrency 5
+
+# Upload with gzip compression
+lightdash upload --gzip
+
+# Upload with compression and parallelism
+lightdash upload --gzip --concurrency 10
+```
+
+</CodeGroup>
+
+## Space handling
+
+When you run `lightdash download`, space metadata is saved as `<space-slug>.space.yml` files in the output directory. When uploading, these files are read to preserve the original space names and ensure spaces are created correctly in the target project.
+
+If a space does not exist in the target project, it is created automatically during upload unless `--skip-space-create` is set. New spaces are private by default; use `--public` to create them as public.
+
+## Change detection
+
+The `.lightdash-metadata.json` file records the download timestamp for each chart and dashboard. On upload, the CLI compares each file's last-modified time against this timestamp. Files modified after the download timestamp are considered changed and are uploaded; unmodified files are skipped.
+
+If all files are skipped (no local changes detected), the CLI prints a warning suggesting `--force`.

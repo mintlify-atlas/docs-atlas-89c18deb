@@ -1,0 +1,247 @@
+---
+title: "validate"
+description: "Validate your Lightdash project, lint YAML files, and run chart queries to catch errors before they reach production."
+---
+
+## Overview
+
+The CLI provides three complementary validation commands:
+
+| Command | What it checks |
+|---|---|
+| `lightdash validate` | Compiles your dbt project and validates that all charts and dashboards reference valid explores, dimensions, and metrics |
+| `lightdash lint` | Validates Lightdash Code YAML files (charts, dashboards, models) against JSON schemas |
+| `lightdash run-chart` | Executes a chart YAML file's query against your warehouse to verify the SQL runs without errors |
+
+---
+
+## `lightdash validate`
+
+```bash
+lightdash validate [options]
+```
+
+Compiles your dbt project, sends the explores to the Lightdash server, and runs a validation job that checks all charts and dashboards in the project for broken field references. Exits with a non-zero status if any errors are found.
+
+<Note>
+  Validation runs against an existing Lightdash project. Specify one with `--project`, or use `--preview` to validate your most recent preview environment.
+</Note>
+
+### Options
+
+#### Project selection
+
+<ParamField path="--project" type="string">
+  UUID of the project to validate. If not provided, the currently selected project is used.
+</ParamField>
+
+<ParamField path="--preview" type="boolean">
+  Validate the most recent preview project instead of the selected project.
+</ParamField>
+
+<ParamField path="--only" type="string[]">
+  Limit validation to specific project elements. Accepted values: `tables`, `charts`, `dashboards`. Defaults to all three.
+</ParamField>
+
+#### dbt project paths
+
+<ParamField path="--project-dir" type="string">
+  Path to the dbt project directory. Defaults to the current directory.
+</ParamField>
+
+<ParamField path="--profiles-dir" type="string">
+  Path to the directory containing `profiles.yml`. Defaults to the dbt default profiles directory.
+</ParamField>
+
+<ParamField path="--profile" type="string">
+  Name of the dbt profile to use. Defaults to the profile name in `dbt_project.yml`.
+</ParamField>
+
+<ParamField path="--target" type="string">
+  Target to use from `profiles.yml`. Aliased as `-t`.
+</ParamField>
+
+#### Model selection
+
+<ParamField path="--select" type="string[]">
+  Specify models to compile using dbt selection syntax. Aliased as `-s`.
+</ParamField>
+
+<ParamField path="--models" type="string[]">
+  Alias for `--select`. Aliased as `-m`.
+</ParamField>
+
+<ParamField path="--exclude" type="string[]">
+  Exclude models from the selection.
+</ParamField>
+
+<ParamField path="--selector" type="string">
+  Use a named dbt selector from `selectors.yml`.
+</ParamField>
+
+<ParamField path="--state" type="string">
+  Path to an artifacts directory for dbt state-based selection.
+</ParamField>
+
+#### Compilation control
+
+<ParamField path="--vars" type="string">
+  dbt variables to pass, in YAML format.
+</ParamField>
+
+<ParamField path="--threads" type="number">
+  Number of threads for dbt to use.
+</ParamField>
+
+<ParamField path="--full-refresh" type="boolean">
+  Pass `--full-refresh` to dbt.
+</ParamField>
+
+<ParamField path="--skip-dbt-compile" type="boolean">
+  Skip `dbt compile` and use the existing `./target/manifest.json`.
+</ParamField>
+
+<ParamField path="--skip-warehouse-catalog" type="boolean">
+  Skip fetching the warehouse catalog and use column types from your YAML files.
+</ParamField>
+
+<ParamField path="--use-dbt-list" type="string" default="true">
+  Use `dbt list` instead of `dbt compile` to generate `manifest.json`. Accepts `true` or `false`.
+</ParamField>
+
+<ParamField path="--disable-timestamp-conversion" type="string" default="false">
+  Disable automatic timestamp conversion to UTC for Snowflake warehouses. Accepts `true` or `false`.
+</ParamField>
+
+#### Output
+
+<ParamField path="--show-chart-configuration-warnings" type="boolean">
+  Show chart configuration warnings (for example, unused dimensions). These are hidden by default.
+</ParamField>
+
+<ParamField path="--verbose" type="boolean">
+  Enable verbose output.
+</ParamField>
+
+### Examples
+
+<CodeGroup>
+
+```bash Basic validation
+# Validate the currently selected project
+lightdash validate
+
+# Validate a specific project by UUID
+lightdash validate --project <project-uuid>
+
+# Validate the most recent preview environment
+lightdash validate --preview
+```
+
+```bash Selective validation
+# Validate only charts and dashboards (skip table checks)
+lightdash validate --only charts dashboards
+
+# Validate only tables
+lightdash validate --only tables
+
+# Show all warnings including chart configuration warnings
+lightdash validate --show-chart-configuration-warnings
+```
+
+```bash CI/CD pipeline
+lightdash login app --token $LIGHTDASH_API_TOKEN --non-interactive
+lightdash start-preview --name "PR-$PR_NUMBER" --assume-yes
+lightdash validate --preview
+lightdash stop-preview --name "PR-$PR_NUMBER"
+```
+
+</CodeGroup>
+
+---
+
+## `lightdash lint`
+
+```bash
+lightdash lint [options]
+```
+
+Validates Lightdash Code files (model YAML, chart YAML, dashboard YAML) against their JSON schemas. Use this locally or in CI to catch schema errors before deploying.
+
+### Options
+
+<ParamField path="--path" type="string">
+  Path to a file or directory to lint. Defaults to the current directory. Aliased as `-p`.
+</ParamField>
+
+<ParamField path="--format" type="string" default="cli">
+  Output format. Use `cli` for human-readable output (default) or `json` for SARIF JSON format (suitable for integrating with code scanning tools). Aliased as `-f`.
+</ParamField>
+
+<ParamField path="--verbose" type="boolean">
+  Show detailed validation output.
+</ParamField>
+
+### Examples
+
+```bash
+# Lint all Lightdash Code files in the current directory
+lightdash lint
+
+# Lint a single chart file
+lightdash lint --path ./charts/my-chart.yml
+
+# Lint files in a specific directory
+lightdash lint --path ./lightdash
+
+# Output in SARIF JSON format (for CI integrations)
+lightdash lint --format json
+
+# Verbose output
+lightdash lint --verbose
+```
+
+---
+
+## `lightdash run-chart`
+
+```bash
+lightdash run-chart --path <path> [options]
+```
+
+Executes the metric query defined in a chart YAML file against your data warehouse. Use this to verify that your chart's SQL runs without errors before uploading it.
+
+### Options
+
+<ParamField path="--path" type="string" required>
+  Path to the chart YAML file to execute. Aliased as `-p`.
+</ParamField>
+
+<ParamField path="--output" type="string">
+  Output file path for CSV results. If omitted, results are printed to stdout. Aliased as `-o`.
+</ParamField>
+
+<ParamField path="--limit" type="number">
+  Row limit for the query. Aliased as `-l`.
+</ParamField>
+
+<ParamField path="--page-size" type="number" default="500">
+  Number of rows per page (maximum: 500).
+</ParamField>
+
+<ParamField path="--verbose" type="boolean">
+  Show detailed output.
+</ParamField>
+
+### Examples
+
+```bash
+# Run a chart YAML and print results to stdout
+lightdash run-chart --path ./lightdash/charts/weekly-revenue.yml
+
+# Save results to a CSV file
+lightdash run-chart --path ./lightdash/charts/weekly-revenue.yml --output results.csv
+
+# Limit to 100 rows
+lightdash run-chart --path ./lightdash/charts/weekly-revenue.yml --limit 100
+```

@@ -1,0 +1,123 @@
+{
+  "projectType": "saas",
+  "projectName": "Lightdash",
+  "projectDescription": "Open-source self-serve BI platform that connects to dbt projects, enabling data teams to define metrics and dimensions in YAML and share insights across their organization.",
+  "theme": "maple",
+  "primaryColor": "#847cfc",
+  "lightColor": "#7c7c7c",
+  "darkColor": "#040404",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "self-hosting"
+            ]
+          },
+          {
+            "group": "Connect Your Data",
+            "pages": [
+              "connect-project/overview",
+              "connect-project/warehouses",
+              "connect-project/dbt-connection"
+            ]
+          },
+          {
+            "group": "Building Metrics",
+            "pages": [
+              "metrics/dimensions-and-metrics",
+              "metrics/metric-types",
+              "metrics/filters-and-calculations"
+            ]
+          },
+          {
+            "group": "Charts & Dashboards",
+            "pages": [
+              "charts/exploring-data",
+              "charts/chart-types",
+              "dashboards/building-dashboards"
+            ]
+          },
+          {
+            "group": "Collaboration & Sharing",
+            "pages": [
+              "sharing/spaces-and-permissions",
+              "sharing/scheduled-deliveries",
+              "sharing/embedding"
+            ]
+          },
+          {
+            "group": "CI/CD & Developer Tools",
+            "pages": [
+              "developer/cli-overview",
+              "developer/preview-environments",
+              "developer/charts-as-code"
+            ]
+          },
+          {
+            "group": "Administration",
+            "pages": [
+              "admin/organizations-and-projects",
+              "admin/user-management",
+              "admin/sso-and-authentication"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "CLI Reference",
+        "groups": [
+          {
+            "group": "CLI Commands",
+            "pages": [
+              "cli/login",
+              "cli/deploy",
+              "cli/preview",
+              "cli/generate",
+              "cli/validate",
+              "cli/download-upload"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "dbt integration — define metrics and dimensions directly in dbt YAML files",
+    "Self-serve exploration — drag-and-drop interface for non-technical users",
+    "Charts and dashboards with 15+ visualization types",
+    "SQL runner for ad-hoc queries",
+    "Metrics catalog for discovering and searching all metrics",
+    "Preview environments for safe CI/CD BI development",
+    "Charts-as-code (download/upload YAML for version control)",
+    "Scheduled deliveries via Slack and email",
+    "Embedding support for iframes",
+    "Multi-warehouse support: BigQuery, Snowflake, Postgres, Redshift, Databricks, Trino, Athena, ClickHouse, DuckDB",
+    "Role-based access control with custom roles",
+    "Audit logging and compliance features"
+  ],
+  "publicApiSurface": [
+    "GET /api/v1/projects — list projects in organization",
+    "GET /api/v1/projects/:projectUuid/explores — list explores",
+    "POST /api/v1/projects/:projectUuid/explores/:exploreId/runQuery — run metric query",
+    "GET /api/v1/projects/:projectUuid/charts — list saved charts",
+    "GET /api/v1/projects/:projectUuid/dashboards — list dashboards",
+    "GET /api/v1/org/users — list organization members",
+    "POST /api/v1/login — authenticate",
+    "GET /api/v1/projects/:projectUuid/catalog — browse metrics catalog",
+    "POST /api/v1/projects/:projectUuid/sqlQuery — run SQL query",
+    "lightdash login — authenticate CLI with a Lightdash instance",
+    "lightdash deploy — compile and deploy dbt project to Lightdash",
+    "lightdash preview — create a preview environment",
+    "lightdash generate — generate YAML schema files from dbt models",
+    "lightdash validate — validate project content",
+    "lightdash download — export charts/dashboards as YAML code",
+    "lightdash upload — sync YAML code to Lightdash",
+    "lightdash compile — compile Lightdash metrics without deploying"
+  ]
+}

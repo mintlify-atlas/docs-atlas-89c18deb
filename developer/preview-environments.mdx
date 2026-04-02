@@ -1,0 +1,238 @@
+---
+title: "Preview environments"
+description: "Spin up ephemeral Lightdash projects for every pull request to test dbt changes without touching your production project."
+---
+
+A preview environment is a short-lived, isolated Lightdash project that mirrors your production project's content (charts and dashboards) but runs against a different dbt version. Use preview environments to validate metric and dimension changes on a feature branch before merging.
+
+When you create a preview environment, Lightdash:
+
+1. Creates a new project of type `PREVIEW` in your organization.
+2. Copies charts and dashboards from your upstream (production) project.
+3. Deploys the compiled explores from your current dbt branch.
+
+When you stop the preview, the project is deleted automatically.
+
+<Note>
+  Preview environments count against your organization's project limit. Delete them promptly with `lightdash stop-preview` after testing, or use the `stop-preview` step in your CI teardown job.
+</Note>
+
+## Commands
+
+### `lightdash start-preview`
+
+Creates or updates a named preview project. If a preview with the same `--name` already exists, it updates the explores in place rather than creating a new one. This makes it safe to re-run on every push to the same branch.
+
+```bash
+lightdash start-preview --name "feature/my-branch"
+```
+
+When run in a GitHub Actions environment (`CI=true`), `start-preview` sets two step outputs:
+
+- `url` — the Lightdash URL for the preview project
+- `project_uuid` — the UUID of the preview project
+
+### `lightdash stop-preview`
+
+Deletes the named preview project. The `--name` argument is required.
+
+```bash
+lightdash stop-preview --name "feature/my-branch"
+```
+
+If no project with that name exists, the command exits with a non-zero status code.
+
+### `lightdash preview` (interactive)
+
+`preview` is the interactive version of `start-preview`. It creates the preview, waits for you to press Enter, then tears it down. For dbt projects it also watches `manifest.json` and redeploys automatically when it changes. Use this for local development, not CI/CD.
+
+```bash
+lightdash preview --name "my-local-preview"
+```
+
+## Flags
+
+| Flag | Description |
+|---|---|
+| `--name <name>` | **(Required for `start-preview`/`stop-preview`)** Name of the preview project. Re-running with the same name updates the existing preview instead of creating a new one. |
+| `--skip-dbt-compile` | Skip running `dbt compile`; deploy from the existing `./target/manifest.json`. Use this when your CI job already runs dbt separately. |
+| `--skip-warehouse-catalog` | Skip fetching the warehouse catalog and use types from YAML instead. Speeds up preview creation. |
+| `--table-configuration <prod\|all>` | When set to `prod`, copies the table configuration (column visibility and order) from the production project. Defaults to `all` (copies everything). |
+| `--skip-copy-content` | Do not copy charts and dashboards from the upstream project into the preview. Use this for faster previews when you only need to check explore structure. |
+| `--ignore-errors` | Allow deployment to proceed even if some explores have compile errors. |
+| `--start-of-week <0-6>` | Specifies the first day of the week for date functions. `0` = Monday, `6` = Sunday. |
+| `--use-batched-deploy` | Upload explores in batches. Required for large projects that exceed the single-request payload limit. |
+| `--batch-size <number>` | Number of explores per batch (default: `50`). |
+| `--parallel-batches <number>` | Number of batches to send in parallel (default: `1`). |
+
+## Setting up CI/CD with GitHub Actions
+
+<Steps>
+  <Step title="Store your API key as a secret">
+    In your GitHub repository, go to **Settings → Secrets and variables → Actions** and add:
+
+    - `LIGHTDASH_API_KEY` — a personal access token with deploy permissions
+    - `LIGHTDASH_URL` — the URL of your Lightdash instance (e.g. `https://app.lightdash.cloud`)
+    - `LIGHTDASH_PROJECT` — the UUID of your production project (used as the upstream to copy content from)
+
+    You can create a personal access token in Lightdash under **Settings → Personal access tokens**.
+  </Step>
+
+  <Step title="Add a dbt profiles file for CI">
+    Your dbt `profiles.yml` must be available in CI. A common pattern is to commit a `profiles/profiles.yml` that reads warehouse credentials from environment variables:
+
+    ```yaml
+    my_project:
+      target: ci
+      outputs:
+        ci:
+          type: bigquery
+          method: service-account-json
+          project: "{{ env_var('GCP_PROJECT') }}"
+          dataset: "{{ env_var('DBT_DATASET') }}"
+          keyfile_json: "{{ env_var('GCP_KEYFILE_JSON') | fromjson }}"
+          threads: 4
+    ```
+  </Step>
+
+  <Step title="Create the preview workflow">
+    Add the following workflow file to your repository. It creates a preview on every pull request push and posts the URL as a comment, then tears down the preview when the PR is closed.
+
+    ```yaml
+    # .github/workflows/lightdash-preview.yml
+    name: Lightdash preview
+
+    on:
+      pull_request:
+        types: [opened, synchronize, reopened, closed]
+
+    jobs:
+      lightdash-preview:
+        runs-on: ubuntu-latest
+        if: github.event.action != 'closed'
+
+        steps:
+          - uses: actions/checkout@v4
+
+          - name: Set up Node.js
+            uses: actions/setup-node@v4
+            with:
+              node-version: '20'
+
+          - name: Set up Python and dbt
+            uses: actions/setup-python@v5
+            with:
+              python-version: '3.11'
+          - run: pip install dbt-core dbt-bigquery  # change to your adapter
+
+          - name: Install Lightdash CLI
+            run: npm install -g @lightdash/cli
+
+          - name: Authenticate with Lightdash
+            run: |
+              lightdash login ${{ secrets.LIGHTDASH_URL }} \
+                --token ${{ secrets.LIGHTDASH_API_KEY }} \
+                --project ${{ secrets.LIGHTDASH_PROJECT }} \
+                --non-interactive
+
+          - name: Create or update preview
+            id: preview
+            run: |
+              lightdash start-preview \
+                --name "pr-${{ github.event.pull_request.number }}" \
+                --project-dir ./dbt \
+                --profiles-dir ./profiles \
+                --target ci \
+                --skip-dbt-compile \
+                --non-interactive
+
+          - name: Comment preview URL on PR
+            uses: actions/github-script@v7
+            with:
+              script: |
+                const url = '${{ steps.preview.outputs.url }}';
+                github.rest.issues.createComment({
+                  issue_number: context.issue.number,
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  body: `⚡️ Lightdash preview ready: ${url}`
+                });
+
+      lightdash-teardown:
+        runs-on: ubuntu-latest
+        if: github.event.action == 'closed'
+
+        steps:
+          - name: Set up Node.js
+            uses: actions/setup-node@v4
+            with:
+              node-version: '20'
+
+          - name: Install Lightdash CLI
+            run: npm install -g @lightdash/cli
+
+          - name: Authenticate with Lightdash
+            run: |
+              lightdash login ${{ secrets.LIGHTDASH_URL }} \
+                --token ${{ secrets.LIGHTDASH_API_KEY }} \
+                --non-interactive
+
+          - name: Delete preview
+            run: |
+              lightdash stop-preview \
+                --name "pr-${{ github.event.pull_request.number }}"
+    ```
+
+    The workflow uses `--skip-dbt-compile` because dbt is invoked as a separate step before the CLI. If you want the CLI to run dbt itself, remove that flag and ensure your dbt adapter is installed in the same job.
+  </Step>
+
+  <Step title="Add content validation">
+    Run `lightdash validate` after deploying to the preview to catch broken chart or dashboard references before the PR is merged.
+
+    Add this step after the `start-preview` step:
+
+    ```yaml
+    - name: Validate preview content
+      run: |
+        lightdash validate \
+          --project ${{ steps.preview.outputs.project_uuid }} \
+          --non-interactive
+    ```
+
+    `validate` checks all charts and dashboards in the project against the deployed explores. It exits with a non-zero status code if any errors are found, failing the CI job.
+
+    To validate only specific content types:
+
+    ```bash
+    lightdash validate --only charts
+    lightdash validate --only dashboards
+    lightdash validate --only charts dashboards
+    ```
+  </Step>
+</Steps>
+
+## Complete example with dbt compile
+
+If you want the CLI to handle dbt compilation rather than running dbt as a separate step, remove `--skip-dbt-compile` and make sure a dbt adapter is installed:
+
+```yaml
+- name: Create or update preview
+  run: |
+    lightdash start-preview \
+      --name "pr-${{ github.event.pull_request.number }}" \
+      --project-dir ./dbt \
+      --profiles-dir ./profiles \
+      --target ci \
+      --table-configuration prod \
+      --non-interactive
+```
+
+Using `--table-configuration prod` copies column visibility and ordering from the production project so your preview tables look identical to production, making it easier to review changes.
+
+## How content copying works
+
+When `start-preview` creates a new preview project, it copies charts and dashboards from the project currently set as your upstream (the project you selected with `lightdash config set-project`). This means reviewers can immediately open familiar dashboards in the preview environment without rebuilding content from scratch.
+
+Content is not re-copied on subsequent updates to an existing preview — only the explore metadata (from dbt) is redeployed.
+
+Use `--skip-copy-content` if you want a bare preview with no charts or dashboards, for example when testing explore structure only.

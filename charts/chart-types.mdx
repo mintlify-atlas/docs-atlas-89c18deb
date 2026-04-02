@@ -1,0 +1,163 @@
+---
+title: "Chart types"
+description: "Lightdash supports a wide range of chart types — from simple bar and line charts to funnels, big numbers, and custom Vega-Lite visualizations."
+---
+
+Lightdash supports the following chart types. Switch between them in the **Chart** tab of any explore or saved chart using the chart type selector on the right panel.
+
+<CardGroup cols={2}>
+  <Card title="Bar chart" icon="chart-bar">
+    Vertical or horizontal bars. Use for comparing values across categories.
+  </Card>
+  <Card title="Line chart" icon="chart-line">
+    Values over time or ordered categories. Use for trends.
+  </Card>
+  <Card title="Area chart" icon="chart-area">
+    Filled line chart. Use to show cumulative values or stacked proportions.
+  </Card>
+  <Card title="Scatter plot" icon="circle-dot">
+    Two metrics on X and Y axes. Use to show correlation between two measures.
+  </Card>
+  <Card title="Big Number" icon="hashtag">
+    A single prominent KPI value. Use for dashboards and key metrics.
+  </Card>
+  <Card title="Table" icon="table">
+    Tabular data with conditional formatting. Use for detailed breakdowns.
+  </Card>
+  <Card title="Pie chart" icon="chart-pie">
+    Part-to-whole proportions. Use sparingly — only when there are few categories.
+  </Card>
+  <Card title="Funnel chart" icon="filter">
+    Conversion steps. Use to visualize drop-off across a multi-step process.
+  </Card>
+  <Card title="Treemap" icon="border-all">
+    Hierarchical proportions using nested rectangles.
+  </Card>
+  <Card title="Gauge" icon="gauge">
+    A value within a range. Use for targets and thresholds.
+  </Card>
+  <Card title="Sankey diagram" icon="diagram-project">
+    Flow between nodes. Use to show how value moves through a system.
+  </Card>
+  <Card title="Custom (Vega-Lite)" icon="code">
+    Fully custom visualizations using the Vega-Lite JSON specification.
+  </Card>
+</CardGroup>
+
+## Bar chart
+
+Bar charts compare discrete values across categories. Lightdash supports vertical bars, horizontal bars, and stacked variants.
+
+**Configuration options:**
+- **Orientation**: Vertical (default) or horizontal
+- **Stacking**: Stack bars to show composition; normalize to 100% for proportion
+- **Series**: Each metric or dimension value becomes a series with its own color
+- **Reference lines**: Add horizontal/vertical lines at fixed values
+- **Value labels**: Show values on top of or inside each bar
+
+**Best used for**: Comparing totals or counts across a small number of categories (under ~20).
+
+## Line chart
+
+Line charts show how values change over an ordered axis — typically time.
+
+**Configuration options:**
+- **Smooth lines**: Toggle curve smoothing
+- **Reference lines**: Mark targets or thresholds
+- **Dual Y-axis**: Plot two metrics with different scales on separate axes
+- **Markers**: Show/hide data point markers on the line
+
+**Best used for**: Time-series trends, sequential data.
+
+## Area chart
+
+An area chart is a line chart with the area below the line filled. Supports stacking for showing how multiple series contribute to a whole over time.
+
+**Best used for**: Cumulative values, part-to-whole over time.
+
+## Scatter plot
+
+Scatter plots place two metrics on the X and Y axes and show one point per row. A third dimension can be used to color or size the points.
+
+**Configuration options:**
+- **X-axis metric**: Any numeric metric
+- **Y-axis metric**: Any numeric metric  
+- **Color by**: An optional dimension to color-code points
+- **Size by**: An optional metric to scale point size
+
+**Best used for**: Correlation analysis, outlier detection.
+
+## Big Number (KPI)
+
+Big Number tiles show a single prominent metric value. They are ideal for dashboards where you want to highlight key KPIs at a glance.
+
+**Configuration options:**
+- **Label**: Custom label shown beneath the number
+- **Comparison**: Show change vs. a previous period (absolute or percentage)
+- **Flip colors**: Invert the positive/negative color convention (useful for cost metrics)
+- **Number format**: Compact notation (1.2K, 3.4M), currency, percentage
+
+**Best used for**: Summary metrics at the top of dashboards.
+
+## Table
+
+The table chart type renders your results in a formatted table with optional conditional formatting.
+
+**Configuration options:**
+- **Conditional formatting**: Color cells based on value thresholds (e.g., red when below target)
+- **Column visibility**: Show or hide specific columns
+- **Column order**: Drag to reorder columns
+- **Frozen columns**: Pin columns to the left side
+
+**Best used for**: Detailed breakdowns, rankings, when exact values matter.
+
+## Pie chart
+
+Pie charts show part-to-whole proportions using a circular layout.
+
+**Configuration options:**
+- **Labels**: Show values, percentages, or both
+- **Donut mode**: Display as a ring chart
+
+<Warning>Pie charts are hard to read with more than 5–6 slices. Consider a bar chart for more categories.</Warning>
+
+## Funnel chart
+
+Funnel charts visualize a multi-step process and show the count (or value) at each step. They make drop-off rates immediately visible.
+
+**Best used for**: Conversion funnels, sales pipelines, onboarding flows.
+
+## Treemap
+
+Treemaps display hierarchical data as nested rectangles. The area of each rectangle is proportional to its value.
+
+**Best used for**: Showing proportions within a hierarchy (e.g., revenue by category > subcategory).
+
+## Gauge
+
+A gauge chart shows a single value on a dial with configurable min, max, and target bands. Useful for showing progress toward a goal.
+
+## Sankey diagram
+
+Sankey diagrams visualize flow between nodes. The width of each flow is proportional to its quantity, making it easy to see where value concentrates or gets lost across a system.
+
+**Best used for**: Energy flows, budget allocation, customer journey analysis, multi-step attribution.
+
+## Custom (Vega-Lite)
+
+For visualizations not covered by the built-in chart types, you can write a [Vega-Lite](https://vega.github.io/vega-lite/) JSON specification directly in the chart editor.
+
+```json
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "mark": "bar",
+  "encoding": {
+    "x": {"field": "orders_status", "type": "nominal"},
+    "y": {"field": "orders_count", "type": "quantitative"}
+  }
+}
+```
+
+Your Lightdash results are passed as the `data` source. Reference fields using the format `table_name_field_name`.
+
+<Tip>Custom charts are fully interactive and can be saved, shared, and scheduled just like any other chart type.</Tip>

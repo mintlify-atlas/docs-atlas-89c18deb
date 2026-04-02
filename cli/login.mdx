@@ -1,0 +1,98 @@
+---
+title: "login"
+description: "Authenticate with a Lightdash instance using OAuth2 or an API token."
+---
+
+## Synopsis
+
+```bash
+lightdash login [url]
+```
+
+The `login` command authenticates you with a Lightdash instance. By default it opens your browser for OAuth2. Pass `--token` to skip OAuth and authenticate with an API token instead.
+
+The `[url]` argument is optional. If you omit it, the CLI uses the last URL you logged into. The URL parser is flexible:
+
+| Input | Resolved URL |
+|---|---|
+| `app` | `https://app.lightdash.cloud` |
+| `eu1` | `https://eu1.lightdash.cloud` |
+| `app.lightdash.cloud` | `https://app.lightdash.cloud` |
+| `https://custom.domain/projects/123` | `https://custom.domain` |
+| `http://localhost:3000` | `http://localhost:3000` (http preserved) |
+
+Single-word inputs are expanded to `https://<word>.lightdash.cloud`. The protocol defaults to `https` unless `http` is explicitly specified. Any path component is stripped — only the scheme and host are kept.
+
+## Options
+
+<ParamField path="--token" type="string">
+  Log in with an API access token, bypassing OAuth. Use this for CI/CD environments or when browser access is unavailable.
+</ParamField>
+
+<ParamField path="--project" type="string">
+  Select a project by UUID immediately after login. Must be a valid UUID.
+</ParamField>
+
+<ParamField path="--email" type="string">
+  Log in with an email address. The CLI will prompt for your password securely. Intended for local development only.
+</ParamField>
+
+<ParamField path="--oauth-port" type="number">
+  Port for the local OAuth callback server. Defaults to a random available port. Useful when your firewall or environment requires a fixed port.
+</ParamField>
+
+<ParamField path="--verbose" type="boolean">
+  Enable verbose output.
+</ParamField>
+
+<ParamField path="--non-interactive" type="boolean">
+  Disable all interactive prompts. Commands fail with a helpful error if required input is missing. Set this flag in CI/CD pipelines.
+</ParamField>
+
+## Examples
+
+<CodeGroup>
+
+```bash OAuth (default)
+# Log in using the previously saved URL
+lightdash login
+
+# Short form — resolves to https://app.lightdash.cloud
+lightdash login app
+
+# EU region — resolves to https://eu1.lightdash.cloud
+lightdash login eu1
+
+# Adds https:// automatically
+lightdash login app.lightdash.cloud
+
+# Strips the path, uses https://custom.lightdash.domain
+lightdash login https://custom.lightdash.domain/projects/123
+
+# Preserves http for local development
+lightdash login http://localhost:3000
+```
+
+```bash Token-based (CI/CD)
+# Log in with an API token using the saved URL
+lightdash login --token YOUR_API_TOKEN
+
+# Log in to a specific instance with a token
+lightdash login https://app.lightdash.cloud --token YOUR_API_TOKEN
+
+# Non-interactive login for CI/CD
+lightdash login app --token YOUR_API_TOKEN --non-interactive
+```
+
+```bash Email and password (local dev only)
+# Prompts for password securely
+lightdash login http://localhost:3000 --email demo@lightdash.com
+```
+
+</CodeGroup>
+
+## Related commands
+
+- `lightdash config set-project` — select the active project after login
+- `lightdash config get-project` — show the currently selected project
+- `lightdash config list-projects` — list all projects in the organization

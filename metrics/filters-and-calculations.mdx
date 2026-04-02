@@ -1,0 +1,195 @@
+---
+title: "Filters and table calculations"
+description: "Learn how to use metric-level filters defined in YAML, and how to add table calculations to your Lightdash results."
+---
+
+Lightdash gives you two ways to narrow or transform data beyond simple dimension filters: **metric-level filters** (defined in your dbt YAML) and **table calculations** (defined interactively in the Lightdash UI). They operate at different stages of the query pipeline and serve different purposes.
+
+## Metric-level filters
+
+A metric-level filter is a `WHERE` condition baked into a metric's definition. Every time you query that metric, the filter applies automatically — regardless of what filters a user adds on a dashboard or in the Explore view.
+
+You define metric filters in the `filters` array inside a metric definition:
+
+```yaml
+columns:
+  - name: order_total
+    meta:
+      metrics:
+        completed_revenue:
+          type: sum
+          label: "Revenue from completed orders"
+          filters:
+            - status: "equals('completed')"
+```
+
+Each item in `filters` is an object where the key is the dimension name and the value is the filter expression.
+
+<Note>
+Metric filters are compiled into the SQL `WHERE` clause of the query Lightdash generates. They are not visible to end users as removable filters — they are part of the metric's definition.
+</Note>
+
+### Filter examples
+
+The following examples show common metric filter patterns:
+
+**Filter to a single value:**
+
+```yaml
+metrics:
+  completed_revenue:
+    type: sum
+    filters:
+      - status: "equals('completed')"
+```
+
+**Filter to multiple values:**
+
+```yaml
+metrics:
+  active_revenue:
+    type: sum
+    filters:
+      - status: "equals('placed', 'shipped')"
+```
+
+**Filter on a boolean column:**
+
+```yaml
+metrics:
+  paid_order_count:
+    type: count
+    filters:
+      - is_paid: "equals(true)"
+```
+
+**Combine filters across multiple dimensions (AND logic):**
+
+```yaml
+metrics:
+  us_completed_revenue:
+    type: sum
+    filters:
+      - status: "equals('completed')"
+      - country: "equals('US')"
+```
+
+Multiple entries in the `filters` array are combined with AND logic.
+
+### Metric filters vs. dashboard filters
+
+Metric filters and dashboard filters are different things that operate at different layers:
+
+| | Metric filters | Dashboard filters |
+|---|---|---|
+| **Defined in** | `schema.yml` | Dashboard UI |
+| **Applied** | Always, for every query of that metric | Only when the dashboard is loaded |
+| **Removable by users** | No | Yes (unless locked) |
+| **Scope** | The specific metric only | All tiles on the dashboard that match the filter dimension |
+| **Use case** | Encode business logic into a metric definition | Let viewers slice the same metric by date, region, etc. |
+
+Use metric filters when the restriction is part of the metric's meaning — for example, "Completed revenue" should always filter to `status = 'completed'`. Use dashboard filters when you want viewers to interactively change the slice — for example, filtering a whole dashboard to a specific date range.
+
+<Warning>
+A dashboard filter on `status` will override or combine with a metric-level filter on `status`, depending on your warehouse and how the SQL is composed. If you need a metric filter to be inviolable, avoid exposing that dimension as a dashboard filter on the same dashboard.
+</Warning>
+
+## Table calculations
+
+Table calculations are computed columns you add to your Lightdash results table. They run **after** the SQL query returns — client-side — so they can reference any metric or dimension already in your result set using simple expressions.
+
+Table calculations are useful for:
+
+- Ratios and percentages between two metrics (`revenue / orders`)
+- Period-over-period comparisons when both periods are in the result
+- Cumulative totals
+- Conditional logic on result values
+
+### How to add a table calculation
+
+<Steps>
+  <Step title="Run a query in Explore">
+    Open the Explore view, select the dimensions and metrics you want, and run the query. Your results appear in the table below the chart.
+  </Step>
+  <Step title="Open the table calculation panel">
+    In the results table, click **"+ Table calculation"** in the toolbar above the table. This opens the table calculation editor.
+  </Step>
+  <Step title="Write your SQL expression">
+    Enter a SQL-like expression that references the fields in your result set. Reference fields using the format `${table_name.field_name}`. For example:
+
+    ```sql
+    ${orders.total_revenue} / NULLIF(${orders.order_count}, 0)
+    ```
+
+    The expression is evaluated row by row over the result set, not against the warehouse.
+  </Step>
+  <Step title="Set the name and format">
+    Give the table calculation a display name (e.g., "Average revenue per order"). Optionally set a number format, currency, or rounding.
+  </Step>
+  <Step title="Save the calculation">
+    Click **Save**. The new column appears in your results table. You can add multiple table calculations and reference earlier ones in subsequent calculations.
+  </Step>
+</Steps>
+
+### Table calculation expression syntax
+
+Table calculations use a subset of SQL expressions. The following patterns all work:
+
+**Division with null guard:**
+
+```sql
+${orders.total_revenue} / NULLIF(${orders.order_count}, 0)
+```
+
+**Percentage:**
+
+```sql
+${orders.completed_revenue} / NULLIF(${orders.total_revenue}, 0) * 100
+```
+
+**Conditional:**
+
+```sql
+CASE
+  WHEN ${orders.total_revenue} > 10000 THEN 'High'
+  WHEN ${orders.total_revenue} > 1000  THEN 'Medium'
+  ELSE 'Low'
+END
+```
+
+**Referencing a dimension:**
+
+```sql
+DATEDIFF('day', ${orders.first_order_date}, ${orders.last_order_date})
+```
+
+<Note>
+Table calculations run in your browser over the result set rows. They do not run against your warehouse, so they cannot filter rows or access data that is not already in the result table.
+</Note>
+
+### Using template-based table calculations
+
+In addition to writing raw SQL expressions, Lightdash offers built-in templates for common calculations. Templates are available from the table calculation panel and include:
+
+| Template | What it computes |
+|---|---|
+| Percent change from previous | `(current - previous) / previous * 100` over an ordered result |
+| Percent of previous value | `current / previous * 100` |
+| Percent of column total | `row_value / column_total * 100` |
+| Rank in column | Row rank (1 = highest) |
+| Running total | Cumulative sum down the column |
+
+Templates produce the same output as writing the equivalent expression manually, but they wire up the field references and ordering for you.
+
+### Table calculations vs. metric types
+
+Lightdash also has built-in post-calculation metric types (`percent_of_previous`, `percent_of_total`, `running_total`) that are defined in YAML and always appear with the metric. The difference:
+
+| | Post-calculation metric types | Table calculations |
+|---|---|---|
+| **Defined in** | `schema.yml` | Lightdash UI (saved with a chart) |
+| **Always visible** | Yes, whenever the base metric is used | No, only in the chart where you added them |
+| **Can reference other metrics** | Only via the `sql` field | Yes, any field in the result set |
+| **Configurable by users** | No | Yes |
+
+Use post-calculation metric types (`percent_of_total`, etc.) when you want the calculation to always accompany a metric and be consistent across all charts. Use table calculations for ad hoc analysis or chart-specific computed columns.

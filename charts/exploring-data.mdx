@@ -1,0 +1,68 @@
+---
+title: "Exploring data"
+description: "Use the Explore interface to interactively query your data, build charts, and save insights to dashboards."
+---
+
+The Explore interface is where you interact with your data. Select a table, drag in dimensions and metrics, apply filters, and build charts — all without writing SQL.
+
+## Opening an explore
+
+From the sidebar, click **Explore** and choose a table (called an "explore") from the list. Each explore corresponds to a dbt model that your data team has configured. You'll see a list of available dimensions and metrics on the left panel.
+
+<Steps>
+  <Step title="Select a table">
+    In the top navigation, click **Explore** and choose a table from the list. The left panel populates with all available dimensions and metrics for that table, grouped by model.
+  </Step>
+  <Step title="Add dimensions and metrics">
+    Click any dimension or metric to add it to your query. Dimensions appear as columns in the results table; metrics are aggregated values computed across the rows matching your filters.
+
+    You can add multiple dimensions and metrics. The query runs automatically as you add fields.
+  </Step>
+  <Step title="Apply filters">
+    Click the **Filters** section at the top of the results area to add filter conditions. You can filter on any dimension, using operators like `equals`, `contains`, `is null`, `in the past`, and many more.
+
+    <Note>Filters apply before aggregation — they reduce the rows that metrics are computed over.</Note>
+  </Step>
+  <Step title="Sort and limit">
+    Click any column header to sort results. Use the **Limit** dropdown (default 500 rows) to control how many results are returned. For large datasets, keep the limit low while exploring.
+  </Step>
+  <Step title="Visualize your results">
+    Switch to the **Chart** tab above the results table to visualize the data. Choose a chart type from the configuration panel on the right. See [Chart types](/charts/chart-types) for details on each type.
+  </Step>
+  <Step title="Save your chart">
+    When you're happy with your chart, click **Save chart**. Give it a name, choose a Space to save it in, and optionally add it to a dashboard. Saved charts can be shared, scheduled for delivery, and added to dashboards.
+  </Step>
+</Steps>
+
+## Dimensions vs. metrics
+
+| | Dimension | Metric |
+|---|---|---|
+| **What it is** | An attribute of a row (column value) | An aggregation over rows |
+| **Examples** | `order_status`, `customer_country`, `created_date` | `total_revenue`, `order_count`, `avg_order_value` |
+| **Used for** | Grouping, filtering, labeling | Computing values |
+| **SQL equivalent** | Column in SELECT / GROUP BY | Aggregate function (SUM, COUNT, etc.) |
+
+## Table calculations
+
+Table calculations are computed columns you can add to your results after the query runs. They let you do things like:
+
+- **Percent of total**: `${orders.revenue} / SUM(${orders.revenue})`
+- **Running total**: `RUNNING_TOTAL(${orders.revenue})`
+- **Period-over-period change**: `(${orders.revenue} - LAG(${orders.revenue})) / LAG(${orders.revenue})`
+
+To add a table calculation, click **+** in the results table header and choose **Add table calculation**. Table calculations use a spreadsheet-like formula language and can reference any dimension or metric in your current query.
+
+## Date zooming
+
+For time-based dimensions, you can change the granularity of dates on the fly using the **Date zoom** controls without modifying the underlying query. Switch between day, week, month, quarter, and year views.
+
+## Drilling down
+
+Right-click any data point in a chart or click a value in the results table to **drill down** into the underlying records. This opens a new query scoped to that specific value, letting you explore the raw rows behind any aggregate.
+
+## URL sharing
+
+Every explore query has a unique URL that encodes the full query state — selected fields, filters, sorts, and chart config. Copy and share the URL to let teammates see exactly what you're looking at.
+
+<Tip>Use the **Save as** option to save a copy of someone's shared explore without overwriting their version.</Tip>

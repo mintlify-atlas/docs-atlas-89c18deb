@@ -1,97 +1,63 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Welcome to Lightdash"
+description: "Open-source self-serve BI that connects to your dbt project — enabling every team member to explore data and build dashboards without writing SQL."
 ---
 
-## Setting up
+Lightdash is an open-source business intelligence platform built for data teams who use dbt. You define your metrics and dimensions once in YAML alongside your dbt models, and everyone in your company can explore, visualize, and share insights without touching SQL.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get from zero to your first chart in under 10 minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Connect Your Data" icon="database" href="/connect-project/overview">
+    Connect Lightdash to your data warehouse and dbt project
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Building Metrics" icon="chart-line" href="/metrics/dimensions-and-metrics">
+    Define dimensions and metrics in your dbt YAML files
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Charts & Dashboards" icon="chart-bar" href="/charts/exploring-data">
+    Explore data and build dashboards for your team
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Why Lightdash?
 
-Everything you need to create world-class documentation.
+<CardGroup cols={3}>
+  <Card title="dbt-native" icon="cube">
+    Define metrics in your existing dbt YAML files — no duplicate logic, no separate metric store
+  </Card>
+  <Card title="Self-serve" icon="users">
+    Non-technical teammates explore data using pre-defined dimensions and metrics — no SQL required
+  </Card>
+  <Card title="Open source" icon="code-branch">
+    Fully open source and self-hostable, with a managed cloud option available
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## How it works
 
-## Need inspiration?
+<Steps>
+  <Step title="Connect your dbt project">
+    Point Lightdash at your data warehouse and dbt project. Lightdash reads your dbt manifest to understand your models, columns, and relationships.
+  </Step>
+  <Step title="Define metrics in YAML">
+    Add Lightdash-specific metadata to your existing dbt schema YAML files to define dimensions, metrics, and how they should be displayed.
+  </Step>
+  <Step title="Explore and visualize">
+    Use the Lightdash UI to drag-and-drop dimensions and metrics onto charts. Build and save dashboards for your team.
+  </Step>
+  <Step title="Share with your organization">
+    Organize charts and dashboards in Spaces with role-based access control. Schedule email or Slack deliveries to keep stakeholders informed.
+  </Step>
+</Steps>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+## Deployment options
+
+<CardGroup cols={2}>
+  <Card title="Lightdash Cloud" icon="cloud" href="/quickstart">
+    Fully managed — sign up and connect your data in minutes. No infrastructure to maintain.
+  </Card>
+  <Card title="Self-hosted" icon="server" href="/self-hosting">
+    Deploy on your own infrastructure using Docker or Kubernetes. Retain full control of your data.
+  </Card>
+</CardGroup>

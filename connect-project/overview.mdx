@@ -1,0 +1,62 @@
+---
+title: "Connecting your project"
+description: "Connect Lightdash to your data warehouse and dbt project so you can start exploring your data."
+---
+
+Every Lightdash project needs two things: a **data warehouse connection** and a **dbt project connection**. Together they give Lightdash the credentials to run queries and the metadata to understand your models.
+
+<CardGroup cols={2}>
+  <Card title="Warehouse connections" icon="database" href="/connect-project/warehouses">
+    Connect BigQuery, Snowflake, Postgres, Redshift, Databricks, Trino, Athena, ClickHouse, or DuckDB
+  </Card>
+  <Card title="dbt project connection" icon="cube" href="/connect-project/dbt-connection">
+    Point Lightdash at your dbt Cloud environment, a git repository, or a locally running dbt CLI
+  </Card>
+</CardGroup>
+
+## What Lightdash needs
+
+### A data warehouse connection
+
+Lightdash connects directly to your warehouse to execute queries when users explore data or build charts. You provide connection credentials (host, credentials, default schema) and Lightdash keeps them encrypted at rest. Credentials are never exposed in API responses.
+
+### A dbt project connection
+
+Lightdash reads your compiled dbt `manifest.json` to discover everything about your models:
+
+- **Models** — which tables exist and their relationships
+- **Columns** — names, data types, and descriptions defined in your schema YAML
+- **Dimensions and metrics** — any `meta.lightdash` blocks you have added to your YAML
+- **Tags** — model and column tags for filtering and grouping in the UI
+- **Descriptions** — model and column descriptions surfaced in the Explore interface
+- **Joins** — `meta.lightdash.joins` definitions that let users combine tables
+
+Lightdash does not modify your dbt project or run `dbt` itself — it only reads the compiled manifest and runs the SQL your users request against the warehouse.
+
+## dbt project types
+
+When you create a project you choose how Lightdash fetches your manifest. The right choice depends on how your team runs dbt.
+
+| Connection type | How it works | Best for |
+|---|---|---|
+| **dbt Cloud** | Lightdash calls the dbt Cloud Discovery API to pull the manifest from a specific environment | Teams already on dbt Cloud |
+| **dbt CLI** | You run `lightdash deploy` from your local machine or CI pipeline to push the manifest directly to Lightdash | Self-hosted or CI-driven workflows |
+| **Git repository** | Lightdash clones your repo, installs dependencies, and compiles the manifest on a schedule | GitHub, GitLab, Bitbucket, or Azure DevOps repos |
+
+<Note>
+  Regardless of connection type, Lightdash always works from a compiled manifest. If your manifest is stale, the explores in Lightdash will reflect the state of the last successful compile.
+</Note>
+
+## Next steps
+
+<Steps>
+  <Step title="Configure your warehouse">
+    Add the credentials for your data warehouse so Lightdash can run queries. See [Warehouse connections](/connect-project/warehouses).
+  </Step>
+  <Step title="Configure your dbt connection">
+    Choose how Lightdash reads your dbt project and provide the required credentials. See [dbt project connection](/connect-project/dbt-connection).
+  </Step>
+  <Step title="Run your first refresh">
+    After saving both connections, click **Refresh dbt** in the Lightdash UI. Lightdash fetches the latest manifest and builds your explores.
+  </Step>
+</Steps>

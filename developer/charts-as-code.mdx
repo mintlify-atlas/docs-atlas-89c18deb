@@ -1,0 +1,359 @@
+---
+title: "Charts as code"
+description: "Version-control Lightdash charts and dashboards as YAML files and promote them between environments using the CLI."
+---
+
+Charts as code lets you represent Lightdash charts and dashboards as YAML files that you can store in Git, review in pull requests, and promote across environments. The `lightdash download` command exports your project's content to YAML, and `lightdash upload` syncs those files back to any Lightdash project.
+
+Common use cases:
+
+- Promote dashboards from a staging project to production after review.
+- Version-control your analytics content alongside your dbt models.
+- Restore accidentally deleted charts from Git history.
+- Replicate content across multiple Lightdash projects.
+
+## Download charts and dashboards
+
+`lightdash download` exports all charts, SQL charts, and dashboards from the active project into a local directory.
+
+```bash
+lightdash download
+```
+
+By default, files are written to `./lightdash/` with this structure:
+
+```
+lightdash/
+  charts/
+    my-revenue-chart.yml
+    orders-over-time.yml
+  dashboards/
+    executive-overview.yml
+  spaces/
+    analytics.space.yml
+```
+
+### Download options
+
+| Flag | Description |
+|---|---|
+| `-p, --path <path>` | Custom output directory (default: `./lightdash`) |
+| `-c, --charts <slugs...>` | Download specific charts by slug, UUID, or URL |
+| `-d, --dashboards <slugs...>` | Download specific dashboards by slug, UUID, or URL |
+| `--project <uuid>` | Download from a specific project UUID instead of the active project |
+| `--nested` | Organize files in `projectName/spaceSlug/charts\|dashboards/` folders instead of the flat default |
+| `--skip-spaces` | Do not write `.space.yml` metadata files |
+| `-l, --language-map` | Also write `.language.map.yml` files for internationalization |
+
+### Downloading specific content
+
+You can target individual charts or dashboards by slug, UUID, or full Lightdash URL:
+
+```bash
+# By slug
+lightdash download -c my-revenue-chart
+
+# By UUID
+lightdash download -c a1b2c3d4-e5f6-...
+
+# By URL
+lightdash download -c https://app.lightdash.cloud/projects/abc/saved/xyz
+
+# Multiple items
+lightdash download -c chart-one chart-two -d my-dashboard
+```
+
+When you download a specific dashboard, the CLI also automatically downloads any charts referenced by that dashboard's tiles.
+
+## Upload charts and dashboards
+
+`lightdash upload` reads YAML files from the local directory and upserts them into the active project. Files that have not changed since the last download are skipped automatically — only locally modified files are sent to the API.
+
+```bash
+lightdash upload
+```
+
+### Upload options
+
+| Flag | Description |
+|---|---|
+| `-p, --path <path>` | Custom directory to read files from |
+| `--project <uuid>` | Upload to a specific project UUID |
+| `--force` | Upload all files even if they have not changed locally. Required when uploading to a new project for the first time. |
+| `-c, --charts <slugs...>` | Force upload only specific charts by slug |
+| `-d, --dashboards <slugs...>` | Force upload only specific dashboards by slug |
+| `--skip-space-create` | Do not create spaces that don't already exist in the target project |
+| `--public` | Create new spaces as public instead of private |
+| `--concurrency <number>` | Number of parallel uploads (default: `1`) |
+| `--include-charts` | Also upload charts when uploading dashboards |
+| `--validate` | Validate each chart and dashboard immediately after upload |
+| `--gzip` | Enable gzip compression on request bodies (useful for large payloads) |
+
+<Warning>
+  Slugs must be unique within a project. If you upload a YAML file whose slug matches an existing chart or dashboard in the target project, the existing content is updated in place. Uploading two files with the same slug creates a duplicate — the CLI does not raise an error. Always verify slugs are unique before uploading to a new project.
+</Warning>
+
+## YAML schema
+
+### Chart YAML (`charts/*.yml`)
+
+A chart YAML file maps directly to the `ChartAsCode` type. All fields except `slug` are optional on upload — the slug is used to identify the chart.
+
+```yaml
+contentType: "chart"
+dashboardSlug: null
+description: "Monthly revenue broken down by product category"
+metricQuery:
+  additionalMetrics: []
+  dimensions:
+    - "orders.order_date_month"
+  exploreName: "orders"
+  filters: {}
+  limit: 500
+  metrics:
+    - "orders.total_revenue"
+  sorts:
+    - descending: false
+      fieldId: "orders.order_date_month"
+  tableCalculations: []
+name: "Revenue by month"
+pivotConfig: null
+slug: "revenue-by-month"
+spaceSlug: "analytics"
+tableName: "orders"
+version: 1
+chartConfig:
+  type: "cartesian"
+  config:
+    layout:
+      xField: "orders.order_date_month"
+      yField:
+        - "orders.total_revenue"
+    eChartsConfig:
+      series:
+        - encode:
+            xRef:
+              field: "orders.order_date_month"
+            yRef:
+              field: "orders.total_revenue"
+          type: "line"
+```
+
+Key fields:
+
+| Field | Description |
+|---|---|
+| `slug` | Unique identifier used to match the chart on upload. Generated from the chart name. |
+| `spaceSlug` | The slug of the space the chart belongs to. The space is created automatically on upload unless `--skip-space-create` is set. |
+| `dashboardSlug` | If set, the chart is embedded inside a dashboard rather than living in the space directly. |
+| `tableName` | The dbt model (explore) this chart queries. |
+| `metricQuery` | The full query definition: dimensions, metrics, filters, sorts, limit, and table calculations. |
+| `chartConfig` | Visualization configuration (chart type, axis mappings, series settings). |
+| `contentType` | Must be `chart` for regular charts or `sql_chart` for SQL charts. |
+| `version` | Schema version. Currently always `1`. |
+
+### SQL chart YAML (`charts/*.sql.yml`)
+
+SQL charts use a `.sql.yml` extension to avoid slug collisions with regular charts. They use a raw SQL query instead of a `metricQuery`.
+
+```yaml
+chartKind: "verticalBar"
+contentType: "sql_chart"
+config:
+  fieldConfig:
+    x:
+      reference: "order_month"
+      type: "dimension"
+    y:
+      - aggregation: "sum"
+        reference: "revenue"
+description: "Revenue trend from raw SQL"
+limit: 500
+name: "SQL revenue trend"
+slug: "sql-revenue-trend"
+spaceSlug: "analytics"
+sql: |
+  SELECT
+    DATE_TRUNC('month', created_at) AS order_month,
+    SUM(amount) AS revenue
+  FROM orders
+  GROUP BY 1
+  ORDER BY 1
+version: 1
+```
+
+### Dashboard YAML (`dashboards/*.yml`)
+
+A dashboard YAML file contains the layout, filters, and tile definitions. Chart tiles reference charts by `chartSlug` rather than by UUID, so the chart must exist in the target project before uploading the dashboard.
+
+```yaml
+contentType: "dashboard"
+description: "Weekly executive overview"
+filters:
+  dimensions: []
+  metrics: []
+  tableCalculations: []
+name: "Executive overview"
+slug: "executive-overview"
+spaceSlug: "analytics"
+tabs: []
+tiles:
+  - h: 6
+    properties:
+      chartSlug: "revenue-by-month"
+      hideTitle: false
+      title: ""
+    tileSlug: "tile-revenue"
+    type: "saved_chart"
+    uuid: null
+    w: 12
+    x: 0
+    "y": 0
+  - h: 2
+    properties:
+      body: "Data refreshes every 24 hours."
+      title: "Note"
+    tileSlug: "tile-note"
+    type: "markdown"
+    uuid: null
+    w: 12
+    x: 0
+    "y": 6
+version: 1
+```
+
+Key fields:
+
+| Field | Description |
+|---|---|
+| `slug` | Unique identifier for the dashboard. |
+| `spaceSlug` | Space the dashboard belongs to. |
+| `tiles` | Array of tile objects. Each tile has a `type` (`saved_chart`, `markdown`, `loom`, or `heading`), position (`x`, `y`, `w`, `h`), and `properties`. |
+| `tiles[].properties.chartSlug` | For `saved_chart` tiles: the slug of the chart to display. |
+| `filters` | Dashboard-level filters applied across all chart tiles. |
+| `tabs` | Optional tab configuration for multi-tab dashboards. |
+
+### Space YAML (`*.space.yml`)
+
+Space files record the human-readable name and slug of each space. They are used during upload to restore the original space name rather than deriving it from the slug alone.
+
+```yaml
+contentType: "space"
+slug: "analytics"
+spaceName: "Analytics"
+```
+
+## Download → edit → upload workflow
+
+<Steps>
+  <Step title="Download your current content">
+    Log in and download all content from your source project:
+
+    ```bash
+    lightdash login https://app.lightdash.cloud --token $LIGHTDASH_API_KEY
+    lightdash config set-project --name "Staging"
+    lightdash download
+    ```
+
+    Files are written to `./lightdash/` by default. Consider adding `.lightdash-metadata.json` to your `.gitignore` — it tracks download timestamps and is not meant to be committed.
+  </Step>
+
+  <Step title="Commit the YAML files to Git">
+    ```bash
+    echo ".lightdash-metadata.json" >> .gitignore
+    git add lightdash/
+    git commit -m "chore: export Lightdash charts and dashboards as code"
+    git push
+    ```
+  </Step>
+
+  <Step title="Edit a chart or dashboard">
+    Open any YAML file and make changes. For example, update the chart description or add a metric to the `metricQuery`:
+
+    ```yaml
+    # lightdash/charts/revenue-by-month.yml
+    description: "Monthly revenue — updated to include refunds"
+    metricQuery:
+      metrics:
+        - "orders.total_revenue"
+        - "orders.total_refunds"   # ← newly added
+    ```
+
+    You can also validate your YAML locally before uploading:
+
+    ```bash
+    lightdash lint --path ./lightdash
+    ```
+  </Step>
+
+  <Step title="Upload to the target project">
+    Switch to your target project (e.g. production) and upload:
+
+    ```bash
+    lightdash config set-project --name "Production"
+    lightdash upload
+    ```
+
+    The CLI compares file modification timestamps against the download metadata. Only files modified since the last download are sent to the API.
+
+    To upload all files regardless of whether they changed (for example, when promoting to a brand-new project):
+
+    ```bash
+    lightdash upload --force --project <production-uuid>
+    ```
+  </Step>
+
+  <Step title="Validate after upload">
+    Confirm that all content uploaded successfully and has no broken references:
+
+    ```bash
+    lightdash upload --validate
+    ```
+
+    Or run validation separately:
+
+    ```bash
+    lightdash validate --project <production-uuid>
+    ```
+  </Step>
+</Steps>
+
+## Promoting between environments
+
+The download → edit → upload pattern is also used to promote content from staging to production. The workflow is:
+
+1. `lightdash download` from staging.
+2. Commit or review the YAML in a PR.
+3. On merge, `lightdash upload --force --project <production-uuid>` to production.
+
+Because content is matched by slug, the same chart or dashboard slug in both environments means the production version is updated in place. New slugs create new content.
+
+<Warning>
+  A chart slug that exists in both staging and production will be **overwritten** when you upload. There is no merge or conflict resolution. Review the YAML diff carefully before uploading to production.
+</Warning>
+
+## Linting YAML files
+
+Use `lightdash lint` to validate YAML files against their JSON schemas before uploading. This catches structural errors like missing required fields, wrong types, or unknown properties.
+
+```bash
+# Validate all files in the lightdash/ directory
+lightdash lint
+
+# Validate a specific file
+lightdash lint --path ./lightdash/charts/my-chart.yml
+
+# Output SARIF JSON (for editor integrations or CI)
+lightdash lint --format json
+```
+
+`lint` exits with a non-zero code if any file fails validation, so you can use it as a CI gate before running `upload`.
+
+## Running a chart query locally
+
+Use `lightdash run-chart` to execute the metric query from a chart YAML against the warehouse without uploading. This confirms the query is valid and returns data before you commit the file.
+
+```bash
+lightdash run-chart -p ./lightdash/charts/revenue-by-month.yml
+lightdash run-chart -p ./lightdash/charts/revenue-by-month.yml -o output.csv
+```

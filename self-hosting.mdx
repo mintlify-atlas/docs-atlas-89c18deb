@@ -1,0 +1,285 @@
+---
+title: "Self-hosting Lightdash"
+description: "Deploy Lightdash on your own infrastructure using Docker Compose for development or Kubernetes with Helm for production."
+---
+
+Lightdash is fully open source and runs entirely on your infrastructure. This guide covers two deployment paths: Docker Compose for local or single-server setups, and Kubernetes with Helm for production.
+
+<Warning>
+  Before exposing Lightdash to the internet, set a strong `LIGHTDASH_SECRET`, use an external PostgreSQL database (not the bundled container), enable `SECURE_COOKIES`, and set `TRUST_PROXY=true` if running behind a reverse proxy. The default Docker Compose configuration is not hardened for production.
+</Warning>
+
+## Docker Compose
+
+Docker Compose is the fastest way to run Lightdash. It starts the Lightdash application, a PostgreSQL database, MinIO for object storage, and a headless browser for chart exports.
+
+### Prerequisites
+
+- Docker Engine 24+ and Docker Compose v2
+- 4 GB RAM minimum (8 GB recommended)
+- A dbt project directory accessible on the host
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/lightdash/lightdash
+    cd lightdash
+    ```
+  </Step>
+
+  <Step title="Run the install script">
+    The install script creates a `.env` file with required values and starts all services:
+
+    ```bash
+    ./scripts/install.sh
+    ```
+
+    The script prompts you for a `LIGHTDASH_SECRET` and a PostgreSQL password, then writes them to `.env`. If you'd prefer to set these manually, copy the example below and edit it before running `docker compose up`.
+
+    Once the script completes, Lightdash is available at `http://localhost:8080`.
+  </Step>
+
+  <Step title="Configure your environment file">
+    The `.env` file controls all runtime configuration. The required variables are:
+
+    | Variable | Required | Description |
+    |---|---|---|
+    | `LIGHTDASH_SECRET` | Yes | Secret key used to sign cookies and encrypt sensitive data. Use a long random string (at least 32 characters). |
+    | `PGPASSWORD` | Yes | Password for the PostgreSQL database. |
+    | `PGUSER` | No | PostgreSQL username. Defaults to `postgres`. |
+    | `PGDATABASE` | No | PostgreSQL database name. Defaults to `postgres`. |
+    | `PGHOST` | No | PostgreSQL hostname. Defaults to the bundled `db` container. |
+    | `PGPORT` | No | PostgreSQL port. Defaults to `5432`. |
+    | `PORT` | No | Port Lightdash listens on. Defaults to `8080`. |
+    | `SITE_URL` | No | Public URL of your Lightdash instance (e.g. `https://lightdash.example.com`). Required for email links and OAuth callbacks to work correctly. |
+    | `SECURE_COOKIES` | No | Set to `true` when serving over HTTPS. Defaults to `false`. |
+    | `TRUST_PROXY` | No | Set to `true` when Lightdash is behind a reverse proxy (nginx, Caddy, etc.). Defaults to `false`. |
+    | `DBT_PROJECT_DIR` | No | Host path to your dbt project, mounted into the container at `/usr/app/dbt`. |
+
+    <Warning>
+      Never commit your `.env` file to version control. It contains secrets.
+    </Warning>
+  </Step>
+
+  <Step title="Mount your dbt project (optional)">
+    If you want Lightdash to read your dbt project directly from disk (rather than deploying via the CLI), set `DBT_PROJECT_DIR` in your `.env` file to the absolute path of your dbt project on the host:
+
+    ```bash
+    DBT_PROJECT_DIR=/home/you/my-dbt-project
+    ```
+
+    The docker-compose.yml mounts this path to `/usr/app/dbt` inside the container:
+
+    ```yaml
+    volumes:
+      - '${DBT_PROJECT_DIR}:/usr/app/dbt'
+    ```
+  </Step>
+
+  <Step title="Start the services">
+    ```bash
+    docker compose up -d
+    ```
+
+    Check that all containers are healthy:
+
+    ```bash
+    docker compose ps
+    ```
+
+    You should see `lightdash`, `db`, `minio`, and `headless-browser` all running.
+  </Step>
+
+  <Step title="Create your organization">
+    Open `http://localhost:8080` in your browser. The first account you create becomes the organization admin with full access to all settings and projects.
+  </Step>
+</Steps>
+
+## Kubernetes with Helm
+
+For production deployments, Lightdash maintains community Helm charts that deploy all required services on Kubernetes.
+
+<Steps>
+  <Step title="Add the Helm repository">
+    ```bash
+    helm repo add lightdash https://lightdash.github.io/helm-charts
+    helm repo update
+    ```
+  </Step>
+
+  <Step title="Create a values file">
+    Create a `values.yaml` file to configure your deployment. At minimum you must set the secret key and database connection:
+
+    ```yaml
+    lightdash:
+      secret: "your-long-random-secret-key"
+
+    postgresql:
+      # Use an external database in production
+      enabled: false
+
+    externalDatabase:
+      host: "your-postgres-host"
+      port: 5432
+      user: "lightdash"
+      password: "your-db-password"
+      database: "lightdash"
+
+    ingress:
+      enabled: true
+      hostname: "lightdash.example.com"
+      tls: true
+    ```
+
+    <Warning>
+      Do not use the bundled PostgreSQL container in production. Use a managed database service (Amazon RDS, Google Cloud SQL, Azure Database for PostgreSQL) with regular backups and point-in-time recovery enabled.
+    </Warning>
+  </Step>
+
+  <Step title="Install the chart">
+    ```bash
+    helm install lightdash lightdash/lightdash \
+      --namespace lightdash \
+      --create-namespace \
+      --values values.yaml
+    ```
+
+    Monitor the rollout:
+
+    ```bash
+    kubectl rollout status deployment/lightdash -n lightdash
+    ```
+  </Step>
+
+  <Step title="Verify the deployment">
+    Check that all pods are running:
+
+    ```bash
+    kubectl get pods -n lightdash
+    ```
+
+    You should see pods for the Lightdash application and the headless browser, plus any services you've enabled (MinIO, PostgreSQL if bundled).
+  </Step>
+</Steps>
+
+## Environment variable reference
+
+The full set of environment variables available in the Docker Compose configuration:
+
+### Core
+
+| Variable | Default | Description |
+|---|---|---|
+| `LIGHTDASH_SECRET` | — | **Required.** Cryptographic secret for cookies and encryption. |
+| `PORT` | `8080` | Port the Lightdash server binds to. |
+| `SITE_URL` | — | Public URL. Required for email links, OAuth callbacks, and Slack integrations. |
+| `SECURE_COOKIES` | `false` | Set to `true` when serving over HTTPS. |
+| `TRUST_PROXY` | `false` | Set to `true` when behind a reverse proxy. |
+| `LIGHTDASH_LICENSE_KEY` | — | Enterprise license key. Leave empty for the community edition. |
+| `LIGHTDASH_LOG_LEVEL` | — | Log level: `error`, `warn`, `info`, `debug`, or `trace`. |
+| `LIGHTDASH_QUERY_MAX_LIMIT` | — | Maximum number of rows a query can return. |
+| `LIGHTDASH_MAX_PAYLOAD` | `5mb` | Maximum request body size. |
+
+### Database
+
+| Variable | Default | Description |
+|---|---|---|
+| `PGHOST` | `db` | PostgreSQL hostname. |
+| `PGPORT` | `5432` | PostgreSQL port. |
+| `PGUSER` | `postgres` | PostgreSQL user. |
+| `PGPASSWORD` | — | **Required.** PostgreSQL password. |
+| `PGDATABASE` | `postgres` | PostgreSQL database name. |
+
+### Object storage (S3 / MinIO)
+
+| Variable | Default | Description |
+|---|---|---|
+| `S3_ENDPOINT` | `http://minio:9000` | S3-compatible endpoint URL. Point to AWS S3, Google Cloud Storage, or MinIO. |
+| `S3_REGION` | `us-east-1` | Storage region. |
+| `S3_BUCKET` | `default` | Bucket name for screenshots, PDFs, and CSV exports. |
+| `S3_ACCESS_KEY` | `minioadmin` | Storage access key. |
+| `S3_SECRET_KEY` | `minioadmin` | Storage secret key. |
+| `S3_FORCE_PATH_STYLE` | `true` | Set to `true` for MinIO; set to `false` for AWS S3. |
+
+### Authentication
+
+| Variable | Default | Description |
+|---|---|---|
+| `AUTH_DISABLE_PASSWORD_AUTHENTICATION` | — | Set to `true` to require SSO login and disable username/password login. |
+| `AUTH_GOOGLE_ENABLED` | — | Set to `true` to enable Google OAuth. |
+| `AUTH_GOOGLE_OAUTH2_CLIENT_ID` | — | Google OAuth client ID. |
+| `AUTH_GOOGLE_OAUTH2_CLIENT_SECRET` | — | Google OAuth client secret. |
+
+### Email (SMTP)
+
+| Variable | Default | Description |
+|---|---|---|
+| `EMAIL_SMTP_HOST` | — | SMTP server hostname. |
+| `EMAIL_SMTP_PORT` | — | SMTP port (typically `587` for STARTTLS or `465` for SSL). |
+| `EMAIL_SMTP_SECURE` | — | Set to `true` for SSL connections. |
+| `EMAIL_SMTP_USER` | — | SMTP authentication username. |
+| `EMAIL_SMTP_PASSWORD` | — | SMTP authentication password. |
+| `EMAIL_SMTP_SENDER_NAME` | — | Display name for outgoing emails. |
+| `EMAIL_SMTP_SENDER_EMAIL` | — | From address for outgoing emails. |
+
+### Integrations
+
+| Variable | Description |
+|---|---|
+| `SLACK_CLIENT_ID` | Slack app client ID for the Slack integration. |
+| `SLACK_CLIENT_SECRET` | Slack app client secret. |
+| `SLACK_SIGNING_SECRET` | Slack signing secret for request verification. |
+| `SLACK_STATE_SECRET` | State secret for Slack OAuth flow. |
+| `GITHUB_APP_ID` | GitHub App ID for the GitHub integration (CI/CD features). |
+| `GITHUB_PRIVATE_KEY` | GitHub App private key (PEM format). |
+| `OPENAI_API_KEY` | OpenAI API key to enable AI Copilot features. |
+| `ANTHROPIC_API_KEY` | Anthropic API key for Claude-powered AI features. |
+
+## Production checklist
+
+Before going to production, verify the following:
+
+- [ ] `LIGHTDASH_SECRET` is a strong random string stored in a secrets manager, not plain text
+- [ ] `PGPASSWORD` uses a strong password for a dedicated database user
+- [ ] An external managed PostgreSQL instance is used (not the bundled container)
+- [ ] `SITE_URL` is set to your public domain
+- [ ] `SECURE_COOKIES=true` and your instance is served over HTTPS
+- [ ] `TRUST_PROXY=true` if behind a reverse proxy
+- [ ] S3 or MinIO is configured for screenshot and export storage
+- [ ] SMTP is configured so users can receive scheduled deliveries
+- [ ] Firewall rules restrict database access to Lightdash only
+
+## Upgrading
+
+To upgrade a Docker Compose deployment, pull the latest image and restart:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Database migrations run automatically on startup. Always back up your PostgreSQL database before upgrading.
+
+For Helm deployments:
+
+```bash
+helm repo update
+helm upgrade lightdash lightdash/lightdash --namespace lightdash --values values.yaml
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Connect your dbt project and build your first chart
+  </Card>
+  <Card title="User management" icon="users" href="/admin/user-management">
+    Invite teammates and configure roles and permissions
+  </Card>
+  <Card title="SSO and authentication" icon="shield" href="/admin/sso-and-authentication">
+    Set up Google OAuth, SAML, or LDAP for your organization
+  </Card>
+  <Card title="CLI deploy" icon="terminal" href="/developer/cli-overview">
+    Automate deployments with `lightdash deploy` in your CI/CD pipeline
+  </Card>
+</CardGroup>

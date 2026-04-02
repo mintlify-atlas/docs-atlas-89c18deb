@@ -1,0 +1,251 @@
+---
+title: "preview"
+description: "Create, update, and delete developer preview projects for testing changes before deploying to production."
+---
+
+## Overview
+
+Preview projects are temporary Lightdash projects you create from your current branch. They copy charts and dashboards from your upstream production project so you can test end-to-end without affecting production.
+
+There are two workflows:
+
+| Command | Use case |
+|---|---|
+| `lightdash preview` | Local development — waits for a keypress, then tears down the preview |
+| `lightdash start-preview` + `lightdash stop-preview` | CI/CD — creates/updates the preview in one step, you control teardown |
+
+---
+
+## `lightdash preview`
+
+```bash
+lightdash preview [options]
+```
+
+Creates a preview project and waits for you to press `[ENTER]`. When you exit, the preview is automatically deleted. Changes to `manifest.json` (from re-running `dbt compile`) are detected automatically and the preview is updated in place.
+
+### Options
+
+<ParamField path="--name" type="string">
+  A custom name for the preview project. If not provided, a random name is generated (e.g. `purple giraffe`).
+</ParamField>
+
+<ParamField path="--project-dir" type="string">
+  Path to the dbt project directory. Defaults to the current directory.
+</ParamField>
+
+<ParamField path="--profiles-dir" type="string">
+  Path to the directory containing `profiles.yml`. Defaults to the dbt default profiles directory.
+</ParamField>
+
+<ParamField path="--profile" type="string">
+  Name of the dbt profile to use. Defaults to the profile name in `dbt_project.yml`.
+</ParamField>
+
+<ParamField path="--target" type="string">
+  Target to use from `profiles.yml`. Aliased as `-t`.
+</ParamField>
+
+<ParamField path="--target-path" type="string">
+  Override the dbt target directory. Overrides `DBT_TARGET_PATH` and `dbt_project.yml`.
+</ParamField>
+
+<ParamField path="--vars" type="string">
+  dbt variables to pass, in YAML format.
+</ParamField>
+
+<ParamField path="--select" type="string[]">
+  Specify models using dbt selection syntax. Aliased as `-s` or `-m`/`--models`.
+</ParamField>
+
+<ParamField path="--models" type="string[]">
+  Alias for `--select`. Aliased as `-m`.
+</ParamField>
+
+<ParamField path="--exclude" type="string[]">
+  Exclude models from the selection.
+</ParamField>
+
+<ParamField path="--selector" type="string">
+  Use a named dbt selector from `selectors.yml`.
+</ParamField>
+
+<ParamField path="--state" type="string">
+  Path to an artifacts directory for dbt state-based selection.
+</ParamField>
+
+<ParamField path="--threads" type="number">
+  Number of threads for dbt to use.
+</ParamField>
+
+<ParamField path="--full-refresh" type="boolean">
+  Pass `--full-refresh` to dbt.
+</ParamField>
+
+<ParamField path="--defer" type="boolean">
+  dbt property. Resolve unselected nodes by deferring to the manifest within the `--state` directory.
+</ParamField>
+
+<ParamField path="--no-defer" type="boolean">
+  dbt property. Do not resolve unselected nodes by deferring to the manifest within the `--state` directory.
+</ParamField>
+
+<ParamField path="--favor-state" type="boolean">
+  dbt property. When deferring, prioritize node definitions from the `--state` directory.
+</ParamField>
+
+<ParamField path="--start-of-week" type="number">
+  Specifies the first day of the week for week-related date functions. `0` = Monday, `6` = Sunday.
+</ParamField>
+
+<ParamField path="--skip-dbt-compile" type="boolean">
+  Skip `dbt compile` and use the existing `./target/manifest.json`.
+</ParamField>
+
+<ParamField path="--skip-warehouse-catalog" type="boolean">
+  Skip fetching the warehouse catalog and use column types from your YAML files.
+</ParamField>
+
+<ParamField path="--use-dbt-list" type="string" default="true">
+  Use `dbt list` instead of `dbt compile` to generate `manifest.json`. Accepts `true` or `false`.
+</ParamField>
+
+<ParamField path="--ignore-errors" type="boolean">
+  Allow preview creation even when there are compile errors.
+</ParamField>
+
+<ParamField path="--table-configuration" type="string" default="all">
+  Controls whether table configuration is copied from the production project. Set to `prod` to copy from the production project, or `all` to use defaults.
+</ParamField>
+
+<ParamField path="--skip-copy-content" type="boolean">
+  Skip copying charts and dashboards from the upstream project.
+</ParamField>
+
+<ParamField path="--no-warehouse-credentials" type="boolean">
+  Create the preview without warehouse credentials. Credentials are copied from the upstream project.
+</ParamField>
+
+<ParamField path="--organization-credentials" type="string">
+  Use organization-level warehouse credentials with the specified name. Enterprise Edition feature.
+</ParamField>
+
+<ParamField path="--disable-timestamp-conversion" type="string" default="false">
+  Disable automatic timestamp conversion to UTC for Snowflake warehouses. Accepts `true` or `false`.
+</ParamField>
+
+<ParamField path="--use-batched-deploy" type="boolean">
+  Upload explores in batches. Use for large projects.
+</ParamField>
+
+<ParamField path="--batch-size" type="number" default="50">
+  Number of explores per batch. Only applies when `--use-batched-deploy` is set.
+</ParamField>
+
+<ParamField path="--parallel-batches" type="number" default="1">
+  Number of batches to send in parallel. Only applies when `--use-batched-deploy` is set.
+</ParamField>
+
+<ParamField path="--verbose" type="boolean">
+  Enable verbose output.
+</ParamField>
+
+---
+
+## `lightdash start-preview`
+
+```bash
+lightdash start-preview --name <name> [options]
+```
+
+Creates or updates a named preview project. Unlike `lightdash preview`, it does not wait — it exits as soon as the preview is ready. Use this in CI/CD pipelines to create a preview on pull request open and update it on every push.
+
+If a preview project with the given `--name` already exists, it is updated (re-deployed). Otherwise, a new preview project is created.
+
+When run in a GitHub Actions environment (`CI=true`), the command sets the following outputs:
+- `url` — the URL of the preview project
+- `project_uuid` — the UUID of the preview project
+
+<Note>
+  `--name` is required for `start-preview`.
+</Note>
+
+### Options
+
+`start-preview` accepts the same options as `preview` above, with these differences:
+
+<ParamField path="--name" type="string" required>
+  Name for the preview project. If a preview with this name already exists it will be updated; otherwise a new one is created.
+</ParamField>
+
+<ParamField path="--assume-yes" type="boolean">
+  Assume yes to all interactive prompts. Aliased as `-y`.
+</ParamField>
+
+---
+
+## `lightdash stop-preview`
+
+```bash
+lightdash stop-preview --name <name>
+```
+
+Deletes the named preview project. Use this at the end of a CI/CD pipeline (for example, on pull request close).
+
+<Note>
+  `--name` is required for `stop-preview`.
+</Note>
+
+### Options
+
+<ParamField path="--name" type="string" required>
+  Name of the preview project to delete.
+</ParamField>
+
+<ParamField path="--verbose" type="boolean">
+  Enable verbose output.
+</ParamField>
+
+---
+
+## CI/CD workflow example
+
+The following GitHub Actions workflow creates a preview on pull request, updates it on push, and deletes it when the PR is closed.
+
+```yaml
+name: Lightdash preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lightdash CLI
+        run: npm install -g @lightdash/cli
+
+      - name: Log in to Lightdash
+        run: lightdash login ${{ secrets.LIGHTDASH_URL }} --token ${{ secrets.LIGHTDASH_API_TOKEN }}
+
+      - name: Create or update preview
+        if: github.event.action != 'closed'
+        run: |
+          lightdash start-preview \
+            --name "PR-${{ github.event.pull_request.number }}" \
+            --project-dir ./dbt \
+            --profiles-dir ./profiles
+
+      - name: Delete preview
+        if: github.event.action == 'closed'
+        run: |
+          lightdash stop-preview \
+            --name "PR-${{ github.event.pull_request.number }}"
+```
+
+## Notes
+
+Content copying requires a project to be selected with `lightdash config set-project`. If no upstream project is configured, the preview is deployed without copied content and a warning is shown.

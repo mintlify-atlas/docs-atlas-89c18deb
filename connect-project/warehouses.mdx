@@ -1,0 +1,266 @@
+---
+title: "Warehouse connections"
+description: "Configure a connection from Lightdash to your data warehouse. Lightdash supports BigQuery, Snowflake, PostgreSQL, Redshift, Databricks, Trino, Athena, ClickHouse, and DuckDB."
+---
+
+Lightdash connects directly to your warehouse to execute queries. Enter your credentials once and Lightdash stores them encrypted. Sensitive fields — passwords, private keys, tokens, and certificates — are never returned by the API after saving.
+
+<Tip>
+  You can optionally enable **require user credentials** on any warehouse type. When enabled, each Lightdash user must supply their own credentials (for example, their personal Snowflake role or a per-user OAuth token) rather than sharing a service account.
+</Tip>
+
+## Supported warehouses
+
+<AccordionGroup>
+
+  <Accordion title="BigQuery" icon="google">
+
+    Lightdash authenticates to BigQuery using a service account key file, Application Default Credentials (ADC), or SSO.
+
+    | Field | Description |
+    |---|---|
+    | `project` | GCP project ID that contains your BigQuery datasets |
+    | `dataset` | Default BigQuery dataset (equivalent to schema in other warehouses) |
+    | `authenticationType` | `private_key` (service account JSON), `adc` (Application Default Credentials), or `sso` |
+    | `keyfileContents` | Full contents of your service account JSON key file (required for `private_key` and `sso`) |
+    | `location` | Multi-region or regional location override (e.g. `US`, `EU`, `us-central1`) |
+    | `executionProject` | Optional billing project if different from `project` |
+    | `timeoutSeconds` | Query timeout in seconds |
+    | `priority` | Job priority — `interactive` (default) or `batch` |
+    | `retries` | Number of times to retry a failed query job |
+    | `maximumBytesBilled` | Hard cap on bytes billed per query; queries exceeding this fail rather than incur cost |
+    | `threads` | Degree of parallelism for dbt runs |
+    | `startOfWeek` | Day your organization considers the start of the week (affects date groupings) |
+    | `dataTimezone` | Timezone used when displaying date/time values |
+
+    <Note>
+      For `adc` authentication the Lightdash server process must have a valid Application Default Credentials configuration (for example, a Workload Identity binding on GKE or a `GOOGLE_APPLICATION_CREDENTIALS` environment variable).
+    </Note>
+
+  </Accordion>
+
+  <Accordion title="Snowflake" icon="snowflake">
+
+    Lightdash supports password, private key, SSO, and external browser authentication for Snowflake.
+
+    | Field | Description |
+    |---|---|
+    | `account` | Snowflake account identifier (e.g. `xy12345.us-east-1`) |
+    | `user` | Snowflake username |
+    | `database` | Default Snowflake database |
+    | `warehouse` | Snowflake virtual warehouse to use for queries |
+    | `schema` | Default schema within the database |
+    | `authenticationType` | `password`, `private_key`, `sso`, `external_browser`, or `none` |
+    | `password` | Snowflake password (used when `authenticationType` is `password`) |
+    | `privateKey` | PEM-encoded private key (used when `authenticationType` is `private_key`) |
+    | `privateKeyPass` | Passphrase for an encrypted private key |
+    | `role` | Snowflake role to assume when running queries |
+    | `clientSessionKeepAlive` | When `true`, prevents the session from expiring during long queries |
+    | `queryTag` | String added to every query as a Snowflake query tag for cost attribution |
+    | `accessUrl` | Override the default Snowflake endpoint URL (useful for PrivateLink) |
+    | `quotedIdentifiersIgnoreCase` | Match the Snowflake account setting for case-insensitive identifier resolution |
+    | `disableTimestampConversion` | Set to `true` only if all timestamps in your warehouse are already UTC |
+    | `timeoutSeconds` | Query timeout in seconds |
+    | `threads` | Degree of parallelism for dbt runs |
+    | `startOfWeek` | Day your organization considers the start of the week |
+    | `dataTimezone` | Timezone used when displaying date/time values |
+
+    <Tip>
+      For SSO-based authentication, Lightdash uses a refresh token flow. Each user authenticates once through your identity provider and Lightdash stores the refresh token to obtain short-lived access tokens automatically.
+    </Tip>
+
+  </Accordion>
+
+  <Accordion title="PostgreSQL" icon="elephant">
+
+    PostgreSQL connections support SSL certificates and SSH tunnel forwarding.
+
+    | Field | Description |
+    |---|---|
+    | `host` | Hostname or IP address of the Postgres server |
+    | `port` | TCP port (default `5432`) |
+    | `user` | Postgres username |
+    | `password` | Postgres password |
+    | `dbname` | Database name to connect to |
+    | `schema` | Default schema for queries |
+    | `searchPath` | Comma-separated list of schemas for the `search_path` session variable |
+    | `role` | Postgres role to `SET ROLE` to after connecting |
+    | `keepalivesIdle` | Seconds of inactivity before TCP keepalive probes are sent |
+    | `timeoutSeconds` | Statement timeout in seconds |
+    | `threads` | Degree of parallelism for dbt runs |
+    | `startOfWeek` | Day your organization considers the start of the week |
+    | `dataTimezone` | Timezone used when displaying date/time values |
+
+    **SSL fields**
+
+    | Field | Description |
+    |---|---|
+    | `sslmode` | Postgres SSL mode — `disable`, `allow`, `prefer`, `require`, `verify-ca`, or `verify-full` |
+    | `sslcert` | Client certificate file contents (PEM) |
+    | `sslkey` | Client private key file contents (PEM) |
+    | `sslrootcert` | CA certificate file contents (PEM) for server verification |
+
+    **SSH tunnel fields**
+
+    | Field | Description |
+    |---|---|
+    | `useSshTunnel` | Enable SSH tunnel forwarding |
+    | `sshTunnelHost` | Hostname of the SSH bastion or jump host |
+    | `sshTunnelPort` | SSH port on the bastion host (default `22`) |
+    | `sshTunnelUser` | SSH username |
+    | `sshTunnelPublicKey` | Public key Lightdash presents to the bastion host |
+    | `sshTunnelPrivateKey` | Private key Lightdash uses for the SSH connection |
+
+    <Warning>
+      When using an SSH tunnel, `host` and `port` refer to the Postgres server as seen **from inside the tunnel**, not from the public internet.
+    </Warning>
+
+  </Accordion>
+
+  <Accordion title="Redshift" icon="aws">
+
+    Redshift connections share the same SSH tunnel support as PostgreSQL.
+
+    | Field | Description |
+    |---|---|
+    | `host` | Redshift cluster endpoint |
+    | `port` | TCP port (default `5439`) |
+    | `user` | Redshift username |
+    | `password` | Redshift password |
+    | `dbname` | Database name |
+    | `schema` | Default schema for queries |
+    | `sslmode` | SSL mode — `disable`, `allow`, `prefer`, `require`, `verify-ca`, or `verify-full` |
+    | `ra3Node` | Set to `true` for RA3 node types to enable cross-database queries |
+    | `keepalivesIdle` | Seconds of inactivity before TCP keepalive probes are sent |
+    | `timeoutSeconds` | Statement timeout in seconds |
+    | `threads` | Degree of parallelism for dbt runs |
+    | `startOfWeek` | Day your organization considers the start of the week |
+    | `dataTimezone` | Timezone used when displaying date/time values |
+
+    **SSH tunnel fields** — same as [PostgreSQL SSH tunnel fields](#postgresql) above.
+
+    <Note>
+      Lightdash bundles the AWS Redshift CA certificate bundle (`ca-bundle-aws-redshift.crt`) automatically. You do not need to supply a root certificate for standard Redshift SSL connections.
+    </Note>
+
+  </Accordion>
+
+  <Accordion title="Databricks" icon="circle-nodes">
+
+    Lightdash connects to Databricks via the SQL connector and supports personal access tokens, OAuth M2M (service principal), and OAuth U2M (user) authentication.
+
+    | Field | Description |
+    |---|---|
+    | `serverHostName` | Databricks workspace hostname (e.g. `adb-1234567890.1.azuredatabricks.net`) |
+    | `httpPath` | HTTP path of the default SQL warehouse or cluster |
+    | `database` | Default schema name (note: this field is named `database` in the API but maps to a Databricks schema) |
+    | `catalog` | Unity Catalog catalog name; leave empty to use the workspace default |
+    | `authenticationType` | `personal_access_token`, `oauth_m2m`, or `oauth_u2m` |
+    | `personalAccessToken` | Databricks personal access token (used when `authenticationType` is `personal_access_token`) |
+    | `oauthClientId` | OAuth M2M service principal client ID |
+    | `oauthClientSecret` | OAuth M2M service principal client secret |
+    | `compute` | Optional list of additional SQL warehouse HTTP paths for multi-cluster routing |
+    | `startOfWeek` | Day your organization considers the start of the week |
+    | `dataTimezone` | Timezone used when displaying date/time values |
+
+    <Tip>
+      You can define multiple named compute entries under `compute` (each with a `name` and `httpPath`). Users can then select a specific SQL warehouse when running queries.
+    </Tip>
+
+  </Accordion>
+
+  <Accordion title="Trino" icon="server">
+
+    | Field | Description |
+    |---|---|
+    | `host` | Trino coordinator hostname |
+    | `port` | Trino coordinator port (default `8080`) |
+    | `user` | Trino username |
+    | `password` | Trino password |
+    | `dbname` | Trino catalog to connect to |
+    | `schema` | Default schema within the catalog |
+    | `http_scheme` | Transport scheme — `http` or `https` |
+    | `source` | Optional query source tag shown in Trino's query history |
+    | `startOfWeek` | Day your organization considers the start of the week |
+    | `dataTimezone` | Timezone used when displaying date/time values |
+
+  </Accordion>
+
+  <Accordion title="Athena" icon="aws">
+
+    Athena connections authenticate using AWS access keys or an IAM role assumed via `sts:AssumeRole`.
+
+    | Field | Description |
+    |---|---|
+    | `region` | AWS region where your Athena workgroup is located (e.g. `us-east-1`) |
+    | `database` | Glue Data Catalog database name |
+    | `schema` | Default schema for queries |
+    | `s3StagingDir` | S3 URI where Athena writes query results (e.g. `s3://my-bucket/athena-results/`) |
+    | `s3DataDir` | Optional S3 URI prefix for reading data files |
+    | `authenticationType` | `access_key` or `iam_role` |
+    | `accessKeyId` | AWS access key ID (used when `authenticationType` is `access_key`) |
+    | `secretAccessKey` | AWS secret access key (used when `authenticationType` is `access_key`) |
+    | `assumeRoleArn` | ARN of the IAM role to assume (used when `authenticationType` is `iam_role`) |
+    | `assumeRoleExternalId` | External ID required by the trust policy on the assumed role |
+    | `workGroup` | Athena workgroup name (overrides the default workgroup) |
+    | `numRetries` | Number of times to retry a failed query |
+    | `threads` | Degree of parallelism for dbt runs |
+    | `startOfWeek` | Day your organization considers the start of the week |
+    | `dataTimezone` | Timezone used when displaying date/time values |
+
+    <Warning>
+      The IAM principal running Lightdash must have `s3:PutObject` and `s3:GetObject` permissions on the `s3StagingDir` bucket, plus the appropriate Athena and Glue permissions.
+    </Warning>
+
+  </Accordion>
+
+  <Accordion title="ClickHouse" icon="database">
+
+    | Field | Description |
+    |---|---|
+    | `host` | ClickHouse server hostname |
+    | `port` | ClickHouse HTTP(S) port (default `8443` for HTTPS, `8123` for HTTP) |
+    | `user` | ClickHouse username |
+    | `password` | ClickHouse password |
+    | `schema` | Default database (ClickHouse uses "database" and "schema" interchangeably) |
+    | `secure` | Set to `true` to use HTTPS (TLS) for the connection |
+    | `timeoutSeconds` | Query timeout in seconds |
+    | `startOfWeek` | Day your organization considers the start of the week |
+    | `dataTimezone` | Timezone used when displaying date/time values |
+
+    <Note>
+      ClickHouse does not have a separate database-level namespace in the dbt adapter. Lightdash sets the database field to an empty string internally and routes queries using the schema name only.
+    </Note>
+
+  </Accordion>
+
+  <Accordion title="DuckDB" icon="duck">
+
+    DuckDB support in Lightdash is designed for MotherDuck (the managed DuckDB cloud service).
+
+    | Field | Description |
+    |---|---|
+    | `database` | MotherDuck database name |
+    | `schema` | Default schema for queries |
+    | `token` | MotherDuck service token |
+    | `threads` | Degree of parallelism for dbt runs |
+    | `startOfWeek` | Day your organization considers the start of the week |
+    | `dataTimezone` | Timezone used when displaying date/time values |
+
+    <Note>
+      Local DuckDB file connections are not supported in server-mode deployments. Use MotherDuck for production Lightdash projects.
+    </Note>
+
+  </Accordion>
+
+</AccordionGroup>
+
+## Common settings
+
+The following settings are available on all warehouse types:
+
+| Setting | Description |
+|---|---|
+| `startOfWeek` | The day Lightdash treats as the start of the week in date groupings. Accepts `0` (Sunday) through `6` (Saturday) or `null` to use the warehouse default. |
+| `dataTimezone` | IANA timezone string (e.g. `America/New_York`) used when displaying timestamp columns in the UI. |
+| `requireUserCredentials` | When `true`, each user must provide their own warehouse credentials. Shared service-account credentials are not used. |

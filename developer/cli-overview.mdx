@@ -1,0 +1,269 @@
+---
+title: "Lightdash CLI"
+description: "Install and use the Lightdash CLI to compile, deploy, preview, validate, and version-control your Lightdash project from the command line."
+---
+
+The Lightdash CLI (`@lightdash/cli`) is a developer tool for managing dbt projects and Lightdash. Use it to compile metrics and dimensions, deploy your project to a Lightdash instance, spin up ephemeral preview environments, validate content, generate dbt YAML, and download or upload charts and dashboards as code.
+
+## Installation
+
+```bash
+npm install -g @lightdash/cli
+```
+
+<Note>
+  The CLI is optimized for **Node.js v20**. If you run a different major version, you may encounter unexpected behavior. Check your version with `node --version` and upgrade if needed.
+
+  The `upload` and `download` commands additionally require **Node.js v20.12.0 or later** for recursive directory reading.
+</Note>
+
+## Authentication
+
+### OAuth (interactive)
+
+```bash
+lightdash login https://app.lightdash.cloud
+```
+
+The URL argument is flexible — a single word like `app` expands to `https://app.lightdash.cloud`, and any path suffix is stripped automatically. When you omit the URL, the CLI reuses the last URL you logged into.
+
+### API token (CI/CD)
+
+```bash
+lightdash login https://app.lightdash.cloud --token $LIGHTDASH_API_KEY
+```
+
+You can also set the `LIGHTDASH_API_KEY` environment variable directly and skip the `--token` flag. This is the recommended approach for automated pipelines.
+
+### Email and password
+
+```bash
+lightdash login https://app.lightdash.cloud --email you@example.com
+# You will be prompted to enter your password securely
+```
+
+For non-interactive pipelines, set the `LIGHTDASH_CLI_EMAIL` and `LIGHTDASH_CLI_PASSWORD` environment variables instead.
+
+## Non-interactive mode
+
+Add `--non-interactive` to any command (or set `CI=true`) to disable all interactive prompts. In this mode:
+
+- Project selection defaults to the first available project, unless you specify `--project <uuid>` on `login`.
+- Confirmation prompts fail with a descriptive error unless you also pass `--assume-yes`.
+- OAuth login is not available — use `--token` or email/password environment variables.
+
+```bash
+lightdash login https://app.lightdash.cloud \
+  --token $LIGHTDASH_API_KEY \
+  --non-interactive
+
+lightdash deploy \
+  --project-dir ./dbt \
+  --profiles-dir ./profiles \
+  --non-interactive
+```
+
+## Project selection
+
+After login you can switch projects at any time:
+
+```bash
+# Interactive picker
+lightdash config set-project
+
+# By name
+lightdash config set-project --name "Production"
+
+# By UUID
+lightdash config set-project --uuid abc-123-uuid
+
+# Show the currently selected project
+lightdash config get-project
+
+# List all projects in the organization
+lightdash config list-projects
+```
+
+## Commands
+
+<CardGroup cols={2}>
+  <Card title="compile" icon="hammer">
+    Compiles dbt models and generates the Lightdash explore metadata. Reads `target/manifest.json` (running `dbt compile` internally unless `--skip-dbt-compile` is set) and resolves all dimension and metric definitions.
+
+    ```bash
+    lightdash compile
+    lightdash compile --skip-dbt-compile
+    lightdash compile -s mymodel
+    ```
+  </Card>
+
+  <Card title="deploy" icon="rocket">
+    Compiles and deploys your project to the active Lightdash instance. Use `--create` to provision a new project.
+
+    ```bash
+    lightdash deploy
+    lightdash deploy --create "My Project"
+    lightdash deploy --use-batched-deploy
+    ```
+  </Card>
+
+  <Card title="preview / start-preview / stop-preview" icon="eye">
+    Creates ephemeral preview environments for testing dbt changes. `preview` is interactive; `start-preview` and `stop-preview` are designed for CI/CD automation.
+
+    ```bash
+    lightdash start-preview --name "my-feature-branch"
+    lightdash stop-preview --name "my-feature-branch"
+    ```
+  </Card>
+
+  <Card title="validate" icon="circle-check">
+    Validates charts and dashboards in a project against the current explore metadata, surfacing broken references and misconfigured tiles.
+
+    ```bash
+    lightdash validate
+    lightdash validate --project <uuid>
+    lightdash validate --only charts dashboards
+    ```
+  </Card>
+
+  <Card title="generate" icon="file-code">
+    Generates or updates `schema.yml` files for dbt models, adding Lightdash metric and dimension metadata. Accepts standard dbt model selectors.
+
+    ```bash
+    lightdash generate
+    lightdash generate -s mymodel
+    lightdash generate -s tag:sales
+    lightdash generate -s +mymodel
+    ```
+  </Card>
+
+  <Card title="dbt run" icon="play">
+    Runs dbt for selected models and then regenerates `.yml` files for all affected models in a single step.
+
+    ```bash
+    lightdash dbt run
+    lightdash dbt run -s model1 model2
+    lightdash dbt run -s tag:dev
+    ```
+  </Card>
+
+  <Card title="download" icon="download">
+    Exports charts and dashboards from a Lightdash project as YAML files for version control.
+
+    ```bash
+    lightdash download
+    lightdash download -c my-chart-slug
+    lightdash download -d my-dashboard-slug
+    ```
+  </Card>
+
+  <Card title="upload" icon="upload">
+    Syncs local YAML chart and dashboard files back to a Lightdash project.
+
+    ```bash
+    lightdash upload
+    lightdash upload --force
+    lightdash upload --project <uuid>
+    ```
+  </Card>
+
+  <Card title="lint" icon="magnifying-glass">
+    Validates Lightdash code files (charts, dashboards, models) against their JSON schemas. Outputs results in CLI or SARIF JSON format.
+
+    ```bash
+    lightdash lint
+    lightdash lint --path ./lightdash
+    lightdash lint --format json
+    ```
+  </Card>
+
+  <Card title="sql" icon="database">
+    Runs a raw SQL query against the warehouse using the active project's credentials and writes results to a CSV file.
+
+    ```bash
+    lightdash sql "SELECT count(*) FROM orders" -o results.csv
+    lightdash sql "SELECT * FROM users LIMIT 10" -o users.csv
+    ```
+  </Card>
+
+  <Card title="run-chart" icon="chart-bar">
+    Executes the metric query defined in a chart YAML file to verify it runs successfully against the warehouse.
+
+    ```bash
+    lightdash run-chart -p ./lightdash/charts/my-chart.yml
+    lightdash run-chart -p ./lightdash/charts/my-chart.yml -o output.csv
+    ```
+  </Card>
+
+  <Card title="rename" icon="pencil">
+    Renames a model or field across all charts and dashboards in a project, updating references in place.
+
+    ```bash
+    lightdash rename -t model --from old_model --to new_model
+    lightdash rename -t field --from old_field --to new_field -m my_model
+    lightdash rename -t model --from old --to new --dry-run
+    ```
+  </Card>
+
+  <Card title="refresh" icon="rotate">
+    Refreshes the active Lightdash project from its connected remote repository (for projects using the GitHub/GitLab integration).
+
+    ```bash
+    lightdash refresh
+    ```
+  </Card>
+
+  <Card title="generate-exposures" icon="arrows-to-dot">
+    Experimental. Generates a dbt `exposures` YAML block for all Lightdash charts and dashboards, letting you track BI content in your dbt DAG.
+
+    ```bash
+    lightdash generate-exposures
+    lightdash generate-exposures --output ./exposures.yml
+    ```
+  </Card>
+
+  <Card title="diagnostics" icon="stethoscope">
+    Prints CLI version, Node.js version, authentication status, and optionally dbt debug output to help troubleshoot connection issues.
+
+    ```bash
+    lightdash diagnostics
+    lightdash diagnostics --dbt
+    ```
+  </Card>
+
+  <Card title="set-warehouse" icon="server">
+    Updates a project's warehouse connection from your local `profiles.yml`. Useful when rotating credentials or switching targets.
+
+    ```bash
+    lightdash set-warehouse
+    lightdash set-warehouse --assume-yes
+    ```
+  </Card>
+
+  <Card title="install-skills" icon="brain">
+    Installs Lightdash AI skills for Claude, Cursor, or Codex so your coding assistant understands Lightdash YAML conventions.
+
+    ```bash
+    lightdash install-skills
+    lightdash install-skills --agent cursor
+    lightdash install-skills --global
+    ```
+  </Card>
+</CardGroup>
+
+## Common flags
+
+Most commands accept these shared flags:
+
+| Flag | Description |
+|---|---|
+| `--project-dir <path>` | Directory of the dbt project (default: `.`, or `$DBT_PROJECT_DIR`) |
+| `--profiles-dir <path>` | Directory of dbt profiles |
+| `--profile <name>` | dbt profile to use |
+| `--target <name>` | Target from `profiles.yml` |
+| `--skip-dbt-compile` | Skip running `dbt compile`; use the existing `./target/manifest.json` |
+| `--skip-warehouse-catalog` | Skip fetching the warehouse catalog; use types defined in YAML |
+| `--use-dbt-list` | Use `dbt list` instead of `dbt compile` to generate the manifest |
+| `-s, --select <models...>` | dbt model selector syntax |
+| `--verbose` | Print detailed logs |
+| `--non-interactive` | Disable all interactive prompts (CI/CD mode) |

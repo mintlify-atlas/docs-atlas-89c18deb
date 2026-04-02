@@ -1,0 +1,108 @@
+---
+title: "Organizations and projects"
+description: "Understand the two-level hierarchy in Lightdash — organizations and projects — and how they relate to each other."
+---
+
+Every resource in Lightdash lives within an **organization**, which contains one or more **projects**. Understanding this hierarchy helps you plan access control, billing, and how your teams interact with data.
+
+<CardGroup cols={2}>
+  <Card title="Organization" icon="building">
+    The top-level container. It holds all your users, groups, projects, and billing. Every Lightdash account belongs to exactly one organization.
+  </Card>
+  <Card title="Project" icon="folder">
+    A connected data environment inside an organization. Each project links to one data warehouse and one dbt project. Users query and explore data within projects.
+  </Card>
+</CardGroup>
+
+## Organizations
+
+An organization is the root of your Lightdash account. It has a single name, a unique identifier (`organizationUuid`), and a set of members. All billing, user management, and global settings (such as the default color palette for charts) are configured at the organization level.
+
+Key properties of an organization:
+
+- **Name** — the display name shown throughout the UI.
+- **Default project** — the project users land on after logging in (`defaultProjectUuid`). An admin can change this at any time.
+- **Chart colors** — organizations can define a shared color palette (`chartColors`, `chartDarkColors`) that applies to charts across all projects.
+- **Allowed email domains** — automatically assign a role to any user who signs up with a matching email domain, without requiring a manual invite.
+
+<Note>
+An organization must have at least one project. If none exists, Lightdash prompts an admin to create one during setup.
+</Note>
+
+## Projects
+
+A project is a scoped analytics environment. It combines a **data warehouse connection** with a **dbt project connection**, giving Lightdash everything it needs to compile your metrics and run queries.
+
+Every project has:
+
+- A **name** and unique `projectUuid`.
+- A **warehouse connection** — one of BigQuery, PostgreSQL, Redshift, Snowflake, Databricks, Trino, ClickHouse, Athena, or DuckDB.
+- A **dbt connection** — how Lightdash reads your dbt project (see [dbt connection types](#dbt-connection-types) below).
+- A **project type** — either `DEFAULT` (a standard production or development project) or `PREVIEW` (an ephemeral environment created from a branch).
+- A **scheduler timezone** and optional **query timezone** — control how time-based calculations are interpreted.
+- An optional **upstream project** — preview projects point back to a parent default project.
+
+### Multiple projects in one organization
+
+Most organizations run more than one project. Common patterns include:
+
+| Project | Purpose |
+|---|---|
+| Production | Connected to the production warehouse and the main dbt branch. All stakeholders use this project. |
+| Development | Connected to a developer schema or staging warehouse. Engineers validate changes before promoting them. |
+| Preview | Short-lived branch environments created automatically from CI/CD pipelines. |
+
+Each project has its own set of user permissions, so you can give different teams access to different projects without changing their organization-level role.
+
+### dbt connection types
+
+When you create a project, you choose how Lightdash reads your dbt project. The available connection types are:
+
+| Type | Description |
+|---|---|
+| `dbt` (local CLI) | Reads dbt project files from the server's local filesystem. Suitable for self-hosted deployments where you run `lightdash deploy` manually. |
+| `dbt_cloud_ide` | Connects to the dbt Cloud IDE using a dbt Cloud API key and environment ID. |
+| `github` | Clones your project from GitHub on every refresh, using a personal access token or GitHub App installation. |
+| `gitlab` | Clones your project from GitLab on every refresh. |
+| `bitbucket` | Clones your project from Bitbucket on every refresh. |
+| `azure_devops` | Clones your project from Azure DevOps on every refresh. |
+| `manifest` | Reads a pre-compiled `manifest.json` directly. Useful in CI/CD pipelines where dbt has already compiled the project. |
+| `none` | No dbt connection — the project is configured entirely through other means. |
+
+### Supported warehouses
+
+| Warehouse | Type identifier |
+|---|---|
+| BigQuery | `bigquery` |
+| PostgreSQL | `postgres` |
+| Redshift | `redshift` |
+| Snowflake | `snowflake` |
+| Databricks | `databricks` |
+| Trino | `trino` |
+| ClickHouse | `clickhouse` |
+| Amazon Athena | `athena` |
+| DuckDB | `duckdb` |
+
+### Project settings
+
+Admins and Developers can update project settings from **Settings → Project settings**. Available options include:
+
+- **Name** — rename the project.
+- **Warehouse connection** — update host, credentials, and schema/database.
+- **dbt connection** — switch branch, repository, or connection type.
+- **dbt version** — pin to a specific supported dbt version (v1.4 through v1.11) or use `latest`.
+- **Scheduler timezone** — set the timezone used for scheduled deliveries.
+- **Query timezone** — optionally override the timezone used when interpreting timestamps in query results.
+
+<Warning>
+Changing the warehouse or dbt connection can cause existing charts and dashboards to break if field names or table structures differ. Test changes in a development or preview project first.
+</Warning>
+
+## Organization settings
+
+Organization admins can update settings from **Settings → Organization settings**:
+
+- **Organization name** — displayed across the UI and in email notifications.
+- **Default project** — the project users see when they first log in.
+- **Color palettes** — create and activate named color palettes that apply to all charts in the organization.
+- **Allowed email domains** — configure one or more email domains so that new sign-ups are automatically granted a specified role. Assignable roles are Member, Viewer, Interactive Viewer, and Editor.

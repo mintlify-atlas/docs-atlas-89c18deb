@@ -1,0 +1,188 @@
+---
+title: "Dimensions and metrics"
+description: "Learn how dimensions and metrics work in Lightdash, and how to define them in your dbt schema.yml using the meta block."
+---
+
+Lightdash reads your dbt models and exposes two kinds of fields for exploration: **dimensions** and **metrics**. You define both by adding a `meta` block to your dbt `schema.yml` file — no separate configuration files required.
+
+## What are dimensions?
+
+Dimensions are the columns (or expressions over columns) in your model that you use to filter, group, and slice your data. Every column in a dbt model is automatically available as a dimension in Lightdash. You use the `meta.dimension` block to control how that dimension appears: its type, label, description, and display options.
+
+Dimensions have one of five types, derived from `DimensionType` in the Lightdash codebase:
+
+| Type | Description |
+|---|---|
+| `string` | Text values (names, categories, IDs) |
+| `number` | Numeric values (prices, counts, percentages) |
+| `date` | Calendar dates without time |
+| `timestamp` | Date and time values |
+| `boolean` | True/false values |
+
+If you don't specify a type, Lightdash infers it from your warehouse column type.
+
+## What are metrics?
+
+Metrics are aggregations computed over your dimension columns. They answer questions like "how many?", "what is the total?", or "what is the average?". A metric always references a column (or a custom SQL expression) and applies an aggregation function to it.
+
+You define metrics in the `meta.metrics` block, nested under the column they aggregate. Each metric has a unique name (lowercase letters, numbers, and underscores only), a `type`, and optional overrides for `sql`, formatting, and filters.
+
+## Defining dimensions and metrics in schema.yml
+
+All Lightdash configuration lives inside the `meta` key of a column definition. You can control how a column appears as a dimension with `meta.dimension`, and you can define metrics that aggregate that column with `meta.metrics`.
+
+<Tabs>
+  <Tab title="Dimension definition">
+    Use `meta.dimension` to override the automatically inferred dimension settings for a column.
+
+    ```yaml
+    models:
+      - name: orders
+        columns:
+          - name: status
+            description: "The current status of the order"
+            meta:
+              dimension:
+                type: string
+                label: "Order status"
+                description: "One of: placed, shipped, completed, returned"
+    ```
+
+    The `dimension` block is optional — if you omit it entirely, Lightdash still exposes the column as a dimension using the column's warehouse type and name. You only need the block when you want to override type, label, description, or other display options.
+  </Tab>
+  <Tab title="Metric definition">
+    Use `meta.metrics` to define one or more metrics that aggregate a column. Each key under `metrics` becomes a separate metric in Lightdash.
+
+    ```yaml
+    models:
+      - name: orders
+        columns:
+          - name: order_total
+            description: "The total value of the order in USD"
+            meta:
+              dimension:
+                type: number
+              metrics:
+                total_revenue:
+                  type: sum
+                  label: "Total revenue"
+                  description: "Sum of all order totals"
+                average_order_value:
+                  type: average
+                  label: "Average order value"
+                  round: 2
+                  format: "usd"
+    ```
+
+    Column-level metrics use only `type` (required). The `sql` field is optional and defaults to referencing the column itself (`${TABLE}.column_name`).
+  </Tab>
+</Tabs>
+
+## The meta block structure
+
+The `meta` block at the column level can contain three keys:
+
+```yaml
+columns:
+  - name: my_column
+    meta:
+      dimension:       # Controls how this column appears as a dimension
+        type: string
+        label: "My column"
+        hidden: false
+      metrics:         # One or more metrics that aggregate this column
+        my_metric:
+          type: sum
+      additional_dimensions:  # Derived dimensions computed from this column
+        my_extra_dim:
+          type: number
+          sql: "EXTRACT(YEAR FROM ${TABLE}.my_column)"
+```
+
+<Note>
+Metric names must match the pattern `^[a-z0-9_]+$` — use lowercase letters, digits, and underscores only.
+</Note>
+
+## A complete working example
+
+The following example shows a realistic `orders` model with several dimensions and metrics:
+
+```yaml
+version: 2
+
+models:
+  - name: orders
+    description: "One row per order"
+    meta:
+      primary_key: order_id
+    columns:
+      - name: order_id
+        meta:
+          dimension:
+            type: string
+            label: "Order ID"
+
+      - name: status
+        meta:
+          dimension:
+            type: string
+            label: "Order status"
+
+      - name: ordered_at
+        meta:
+          dimension:
+            type: timestamp
+            label: "Ordered at"
+            time_intervals: ["DAY", "WEEK", "MONTH", "YEAR"]
+
+      - name: order_total
+        meta:
+          dimension:
+            type: number
+            hidden: true       # hide the raw column; expose only via metrics
+          metrics:
+            total_revenue:
+              type: sum
+              label: "Total revenue"
+              format: "usd"
+              round: 2
+            order_count:
+              type: count
+              label: "Number of orders"
+            average_order_value:
+              type: average
+              label: "Average order value"
+              format: "usd"
+              round: 2
+
+      - name: customer_id
+        meta:
+          dimension:
+            type: string
+          metrics:
+            unique_customers:
+              type: count_distinct
+              label: "Unique customers"
+```
+
+<Tip>
+You can hide a dimension with `hidden: true` while still using it as the basis for metrics. This is useful when you want users to work with metrics like "Total revenue" but not see or filter on the raw `order_total` column directly.
+</Tip>
+
+## Model-level metrics
+
+You can also define metrics at the model level (not tied to a specific column) using `meta.metrics` directly on the model. This is useful for metrics with complex SQL that spans multiple columns:
+
+```yaml
+models:
+  - name: orders
+    meta:
+      metrics:
+        revenue_per_customer:
+          type: number
+          sql: "SUM(${order_total}) / NULLIF(COUNT(DISTINCT ${customer_id}), 0)"
+          label: "Revenue per customer"
+          round: 2
+```
+
+Model-level metrics require both `type` and `sql` fields.

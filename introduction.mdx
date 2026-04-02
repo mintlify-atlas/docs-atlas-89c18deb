@@ -1,0 +1,65 @@
+---
+title: "Welcome to Lightdash"
+description: "Open-source self-serve BI that connects to your dbt project — enabling every team member to explore data and build dashboards without writing SQL."
+---
+
+Lightdash is an open-source business intelligence platform built for data teams who use dbt. You define your metrics and dimensions once in YAML alongside your dbt models, and everyone in your company can explore, visualize, and share insights without touching SQL.
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get from zero to your first chart in under 10 minutes
+  </Card>
+  <Card title="Connect Your Data" icon="database" href="/connect-project/overview">
+    Connect Lightdash to your data warehouse and dbt project
+  </Card>
+  <Card title="Building Metrics" icon="chart-line" href="/metrics/dimensions-and-metrics">
+    Define dimensions and metrics in your dbt YAML files
+  </Card>
+  <Card title="Charts & Dashboards" icon="chart-bar" href="/charts/exploring-data">
+    Explore data and build dashboards for your team
+  </Card>
+</CardGroup>
+
+## Why Lightdash?
+
+Data teams spend enormous effort building analytics infrastructure, but end users still can't answer their own questions. Lightdash bridges that gap.
+
+<CardGroup cols={3}>
+  <Card title="dbt-native" icon="cube">
+    Define metrics in your existing dbt YAML files — no duplicate logic, no separate metric store
+  </Card>
+  <Card title="Self-serve" icon="users">
+    Non-technical teammates explore data using pre-defined dimensions and metrics — no SQL required
+  </Card>
+  <Card title="Open source" icon="code-branch">
+    Fully open source and self-hostable, with a managed cloud option available
+  </Card>
+</CardGroup>
+
+## How it works
+
+<Steps>
+  <Step title="Connect your dbt project">
+    Point Lightdash at your data warehouse and dbt project. Lightdash reads your dbt manifest to understand your models, columns, and relationships.
+  </Step>
+  <Step title="Define metrics in YAML">
+    Add Lightdash-specific metadata to your existing dbt schema YAML files to define dimensions, metrics, and how they should be displayed.
+  </Step>
+  <Step title="Explore and visualize">
+    Use the Lightdash UI to drag-and-drop dimensions and metrics onto charts. Build and save dashboards for your team.
+  </Step>
+  <Step title="Share with your organization">
+    Organize charts and dashboards in Spaces with role-based access control. Schedule email or Slack deliveries to keep stakeholders informed.
+  </Step>
+</Steps>
+
+## Deployment options
+
+<CardGroup cols={2}>
+  <Card title="Lightdash Cloud" icon="cloud" href="/quickstart">
+    Fully managed — sign up and connect your data in minutes. No infrastructure to maintain.
+  </Card>
+  <Card title="Self-hosted" icon="server" href="/self-hosting">
+    Deploy on your own infrastructure using Docker or Kubernetes. Retain full control of your data.
+  </Card>
+</CardGroup>

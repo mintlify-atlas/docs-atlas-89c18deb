@@ -1,0 +1,127 @@
+---
+title: "Scheduled deliveries"
+description: "Automatically send charts and dashboards to your team on a schedule via email, Slack, Microsoft Teams, or Google Chat."
+---
+
+Scheduled deliveries let you push chart and dashboard snapshots to one or more recipients on a recurring schedule. Deliveries run as background jobs and support multiple output formats — images, CSVs, XLSX files, and Google Sheets sync.
+
+You can schedule deliveries for:
+
+- **Charts** (`ChartScheduler`) — a saved Lightdash chart.
+- **Dashboards** (`DashboardScheduler`) — a full dashboard, optionally with applied filters and selected tabs.
+- **SQL charts** (`SqlChartScheduler`) — a chart built in the SQL runner.
+
+---
+
+## Setting up a scheduled delivery
+
+<Steps>
+  <Step title="Open the chart or dashboard">
+    Navigate to the chart or dashboard you want to schedule. You must have at least Editor access to create a scheduled delivery for it.
+  </Step>
+  <Step title="Open the Scheduled deliveries panel">
+    Click the **⋮** (more options) menu and select **Scheduled deliveries**. This opens the delivery management panel for the item.
+  </Step>
+  <Step title="Create a new delivery">
+    Click **Add delivery** (or **+ New**). Give the delivery a descriptive **name** so you can identify it in the list.
+  </Step>
+  <Step title="Choose a format">
+    Select the output format for the delivery:
+
+    | Format | Description |
+    |---|---|
+    | **Image** | A screenshot of the chart or dashboard. Optionally include a PDF attachment. |
+    | **CSV** | Query results as a CSV file. Choose between formatted values or raw values, and set a row limit (`table`, `all`, or a specific number). |
+    | **XLSX** | Query results as an Excel file. |
+    | **Google Sheets** | Sync results directly to a Google Sheets tab. Requires a connected Google account. |
+
+  </Step>
+  <Step title="Set the schedule">
+    Enter a **cron expression** to define the delivery frequency. Common examples:
+
+    ```
+    0 9 * * 1        # Every Monday at 9:00 AM
+    0 8 * * 1-5      # Every weekday at 8:00 AM
+    0 */6 * * *      # Every 6 hours
+    30 7 1 * *       # First day of every month at 7:30 AM
+    ```
+
+    You can also set the **timezone** for the schedule. If not set, the project-level scheduler timezone applies. The `cron` field uses standard five-part cron syntax (`minute hour day-of-month month day-of-week`).
+  </Step>
+  <Step title="Add delivery targets">
+    Add one or more targets for the delivery. You can mix different channel types on a single delivery:
+
+    - **Email** — enter one or more recipient email addresses.
+    - **Slack** — select a Slack channel (public or private) or a direct message recipient.
+    - **Microsoft Teams** — paste an incoming webhook URL for a Teams channel.
+    - **Google Chat** — paste an incoming webhook URL for a Google Chat space.
+  </Step>
+  <Step title="Configure optional settings">
+    - **Message** — add a custom message that appears in the notification body.
+    - **Include links** — when enabled, the notification includes a link back to the chart or dashboard in Lightdash.
+    - **Thresholds** — optionally set a threshold condition (e.g., `total_revenue greaterThan 50000`). The delivery only sends when the condition is met.
+    - **Notification frequency** — choose `always` to send every time the schedule fires, or `once` to send only the first time the threshold is triggered.
+  </Step>
+  <Step title="Save and test">
+    Click **Save**. To verify the configuration immediately, use **Send now** to trigger a one-time test delivery without waiting for the next scheduled run.
+  </Step>
+</Steps>
+
+---
+
+## Delivery channels
+
+### Email
+
+Email deliveries send to individual recipient addresses. Each address you add creates a separate `SchedulerEmailTarget` with a `recipient` field. You can add multiple addresses to a single scheduled delivery.
+
+### Slack
+
+<Note>
+  Slack deliveries require a Lightdash Slack integration to be configured for your organization. An organization Admin must connect Slack in **Settings → Integrations → Slack** before Slack targets can be used. The integration syncs available channels periodically so that channel names are available in the delivery configuration UI.
+</Note>
+
+Slack deliveries post to a channel using a `SchedulerSlackTarget` with a `channel` field (the Slack channel ID, e.g. `C01234ABCDE`). You can target public channels, private channels (the Lightdash app must be invited), or direct messages.
+
+### Microsoft Teams
+
+Microsoft Teams deliveries use an incoming webhook URL. Create an incoming webhook in your Teams channel settings and paste the URL into the **Webhook URL** field of the `SchedulerMsTeamsTarget`. No app installation in Lightdash is required beyond the webhook URL itself.
+
+### Google Chat
+
+Google Chat deliveries use an incoming webhook URL. Create an incoming webhook in your Google Chat space settings and paste the URL into the **Webhook URL** field of the `SchedulerGoogleChatTarget`.
+
+---
+
+## Dashboard-specific options
+
+When scheduling a **dashboard**, you have additional options:
+
+- **Filters** — apply one or more `DashboardFilterRule` values to the delivery. This lets you send the same dashboard with different filter states to different audiences.
+- **Selected tabs** — specify which dashboard tabs to include in the snapshot. If `selectedTabs` is `null`, all tabs are included.
+- **Custom viewport width** — set a custom browser viewport width (in pixels) for the screenshot to control how the dashboard renders.
+
+---
+
+## Threshold-based deliveries
+
+Instead of sending every time the schedule fires, you can configure thresholds so the delivery only triggers when a metric crosses a boundary:
+
+| Operator | Triggers when... |
+|---|---|
+| `greaterThan` | The metric value exceeds the threshold. |
+| `lessThan` | The metric value falls below the threshold. |
+| `increasedBy` | The metric increased by the given percentage or more. |
+| `decreasedBy` | The metric decreased by the given percentage or less. |
+
+Multiple thresholds on the same delivery are combined with AND logic — all conditions must be met for the delivery to fire.
+
+Set `notificationFrequency` to `once` to send a single alert the first time thresholds are met, avoiding repeated notifications for a sustained condition.
+
+---
+
+## Managing deliveries
+
+You can view all scheduled deliveries for a chart or dashboard in the **Scheduled deliveries** panel. Each delivery shows its name, schedule, format, targets, and the status of the most recent run (`scheduled`, `started`, `completed`, or `error`).
+
+Deliveries can be enabled or disabled with the `enabled` toggle without deleting them. To permanently remove a delivery, click the delete icon next to it.

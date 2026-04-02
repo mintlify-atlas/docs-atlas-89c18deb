@@ -1,0 +1,221 @@
+---
+title: "generate"
+description: "Generate schema YAML files for your dbt models, with Lightdash metadata pre-populated from your warehouse."
+---
+
+## Overview
+
+The `generate` command connects to your data warehouse, introspects the columns in your dbt models, and writes (or updates) `schema.yml` files with column definitions. Lightdash metadata fields like `meta`, `description`, and `tags` are included by default.
+
+Use `generate` when you want to:
+- Bootstrap YAML files for new dbt models
+- Add missing column definitions to existing files
+- Refresh column metadata after schema changes in your warehouse
+
+<Tip>
+  Use `lightdash dbt run` to run dbt and generate YAML in a single step.
+</Tip>
+
+---
+
+## `lightdash generate`
+
+```bash
+lightdash generate [options]
+```
+
+### Options
+
+#### Model selection
+
+<ParamField path="--select" type="string[]">
+  Specify models to generate YAML for using dbt selection syntax. Accepts one or more values. Aliased as `-s`.
+</ParamField>
+
+<ParamField path="--models" type="string[]">
+  Alias for `--select`. Aliased as `-m`.
+</ParamField>
+
+<ParamField path="--exclude" type="string[]">
+  Exclude models from the selection using dbt selection syntax. Aliased as `-e`.
+</ParamField>
+
+#### dbt project paths
+
+<ParamField path="--project-dir" type="string">
+  Path to the dbt project directory. Defaults to the current directory.
+</ParamField>
+
+<ParamField path="--profiles-dir" type="string">
+  Path to the directory containing `profiles.yml`. Defaults to the dbt default profiles directory.
+</ParamField>
+
+<ParamField path="--profile" type="string">
+  Name of the dbt profile to use. Defaults to the profile name in `dbt_project.yml`.
+</ParamField>
+
+<ParamField path="--target" type="string">
+  Target to use from `profiles.yml`. Aliased as `-t`.
+</ParamField>
+
+<ParamField path="--target-path" type="string">
+  Override the dbt target directory. Overrides `DBT_TARGET_PATH` and `dbt_project.yml`.
+</ParamField>
+
+<ParamField path="--vars" type="string">
+  dbt variables to pass, in YAML format.
+</ParamField>
+
+#### Output control
+
+<ParamField path="--assume-yes" type="boolean">
+  Assume yes to all interactive prompts, including the confirmation prompt when generating YAML for all models. Aliased as `-y`.
+</ParamField>
+
+<ParamField path="--skip-existing" type="boolean">
+  Skip models that already have a YAML file. Useful when you only want to generate files for new models.
+</ParamField>
+
+<ParamField path="--exclude-meta" type="boolean">
+  Omit Lightdash-specific `meta` fields from the generated YAML. Use this if you only want standard dbt schema YAML without Lightdash metadata.
+</ParamField>
+
+<ParamField path="--preserve-column-case" type="boolean">
+  Preserve the original casing of column names as returned by the warehouse. By default, column names are lowercased.
+</ParamField>
+
+<ParamField path="--verbose" type="boolean">
+  Enable verbose output.
+</ParamField>
+
+---
+
+## `lightdash dbt run`
+
+```bash
+lightdash dbt run [options]
+```
+
+Runs `dbt run` and then immediately generates (or updates) YAML for the affected models. This is the recommended workflow for day-to-day development.
+
+### Options
+
+`dbt run` accepts the same model selection and dbt path options as `generate`, plus the following dbt-specific flags:
+
+<ParamField path="--fail-fast" type="boolean">
+  Stop execution on the first model failure. Aliased as `-x`.
+</ParamField>
+
+<ParamField path="--threads" type="number">
+  Number of threads for dbt to use.
+</ParamField>
+
+<ParamField path="--no-version-check" type="boolean">
+  Skip the dbt version compatibility check.
+</ParamField>
+
+<ParamField path="--state" type="string">
+  Path to an artifacts directory for dbt state-based selection.
+</ParamField>
+
+<ParamField path="--defer" type="boolean">
+  dbt property. Resolve unselected nodes by deferring to the manifest within the `--state` directory.
+</ParamField>
+
+<ParamField path="--no-defer" type="boolean">
+  dbt property. Do not resolve unselected nodes by deferring to the manifest within the `--state` directory.
+</ParamField>
+
+<ParamField path="--favor-state" type="boolean">
+  dbt property. When deferring, prioritize node definitions from the `--state` directory.
+</ParamField>
+
+<ParamField path="--full-refresh" type="boolean">
+  Pass `--full-refresh` to dbt.
+</ParamField>
+
+<ParamField path="--exclude-meta" type="boolean">
+  Exclude Lightdash metadata from the generated YAML.
+</ParamField>
+
+<ParamField path="--assume-yes" type="boolean">
+  Assume yes to prompts. Aliased as `-y`.
+</ParamField>
+
+<ParamField path="--assume-no" type="boolean">
+  Assume no to prompts. Aliased as `-no`.
+</ParamField>
+
+<ParamField path="--preserve-column-case" type="boolean">
+  Preserve the original casing of column names in generated schema files.
+</ParamField>
+
+<ParamField path="--verbose" type="boolean">
+  Enable verbose output.
+</ParamField>
+
+---
+
+## dbt selector syntax
+
+Both `generate` and `dbt run` accept standard dbt node selection syntax:
+
+| Selector | Description |
+|---|---|
+| `-s my_model` | A single model by name |
+| `-s model_a model_b` | Multiple models by name |
+| `-s tag:sales` | All models with the `sales` tag |
+| `-s +my_model` | `my_model` and all of its upstream ancestors |
+| `-s my_model+` | `my_model` and all of its downstream descendants |
+| `-s +my_model+` | `my_model`, all ancestors, and all descendants |
+
+---
+
+## Examples
+
+<CodeGroup>
+
+```bash generate
+# Generate YAML for all models (prompts for confirmation)
+lightdash generate
+
+# Generate YAML for all models without prompting
+lightdash generate --assume-yes
+
+# Generate YAML for a single model
+lightdash generate -s my_model
+
+# Generate YAML for multiple models
+lightdash generate -s model_a model_b
+
+# Generate YAML for all models with the "sales" tag
+lightdash generate -s tag:sales
+
+# Generate YAML for my_model and all its upstream parents
+lightdash generate -s +my_model
+
+# Only generate files that don't exist yet
+lightdash generate --assume-yes --skip-existing
+
+# Generate without Lightdash meta fields
+lightdash generate --assume-yes --exclude-meta
+```
+
+```bash dbt run
+# Run all models and generate YAML
+lightdash dbt run
+
+# Run a single model and generate its YAML
+lightdash dbt run -s my_model
+
+# Run multiple models and generate YAML
+lightdash dbt run -s model_a model_b
+
+# Run all models with the "sales" tag
+lightdash dbt run -s tag:sales
+
+# Run my_model and its upstream parents
+lightdash dbt run -s +my_model
+```
+
+</CodeGroup>
